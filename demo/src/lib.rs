@@ -1,4 +1,4 @@
-//! The README demo. She walks across the desktop uncovering the title, shows what she can do and her little habits,
+//! The README demo. She walks across the desktop uncovering the title, you choose who comes, they show what they can do and her little habits,
 //! tries on hair and clothes, introduces Pip and Mira, and brings everyone along. All footage is filmed from the app by `record/record.sh`.
 use fframes::{
     AudioMap, Clip, Color, Duration, FFramesContext, Frame, Scene, Scenes, Shader, ShaderUniforms,
@@ -41,6 +41,7 @@ impl Film {
 #[derive(Debug)]
 pub struct DemoVideo {
     arrive: Arrive,
+    choose: Choose,
     moves: Moves,
     habits: Habits,
     dress: Dress,
@@ -49,7 +50,7 @@ pub struct DemoVideo {
 }
 impl DemoVideo {
     pub fn new() -> Self {
-        Self { arrive: Arrive::new(), moves: Moves::new(), habits: Habits::new(), dress: Dress::new(), meet: Meet::new(), cast: Cast::new() }
+        Self { arrive: Arrive::new(), choose: Choose::new(), moves: Moves::new(), habits: Habits::new(), dress: Dress::new(), meet: Meet::new(), cast: Cast::new() }
     }
 }
 impl Default for DemoVideo {
@@ -69,7 +70,7 @@ impl Video for DemoVideo {
         AudioMap::none() // it ends up as a GIF
     }
     fn define_scenes(&self) -> Scenes<'_> {
-        Scenes::from(vec![&self.arrive as &dyn Scene, &self.moves, &self.habits, &self.dress, &self.meet, &self.cast])
+        Scenes::from(vec![&self.arrive as &dyn Scene, &self.choose, &self.moves, &self.habits, &self.dress, &self.meet, &self.cast])
     }
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         fframes::svgr!(<svg xmlns="http://www.w3.org/2000/svg" width={WIDTH} height={HEIGHT} viewBox="0 0 1920 1080">
@@ -102,6 +103,58 @@ impl Scene for Arrive {
                 <text x="130" y="630" font-size="250" letter-spacing="-6">"openwaifu"</text>
             </g>
             {self.film.draw(&frame, ctx, 0.0, 70.0)}
+        </g>)
+    }
+}
+
+/// The app's own welcome window. The pointer tries a few of them, and the wall behind follows whoever is chosen.
+#[derive(Debug)]
+struct Choose {
+    rise: KeyFramesAnimation<f32>,
+    across: KeyFramesAnimation<f32>,
+    down: KeyFramesAnimation<f32>,
+}
+/// When each picture takes over, and the wall behind it.
+const CHOICES: [(f32, &str, &str); 5] = [
+    (0.0, "who-original.png", "#8fa0b1"), (1.3, "who-bob.png", "#7fa3a1"), (2.2, "who-ponytail.png", "#9a8bb0"),
+    (3.1, "who-buns.png", "#9aa574"), (4.3, "here.png", "#9aa574"),
+];
+impl Choose {
+    fn new() -> Self {
+        Self {
+            rise: timeline!(at 0.0, animate 1080.0 => 0.0, Easing::Spring { mass: 1.0, stiffness: 110.0, damping: 19.0 }),
+            across: timeline!(at 0.7 => 1.2, animate 1240.0 => 960.0, Easing::EaseInOut, at 1.7 => 2.1, animate 960.0 => 1137.0, Easing::EaseInOut,
+                at 2.55 => 3.0, animate 1137.0 => 783.0, Easing::EaseInOut, at 3.6 => 4.15, animate 783.0 => 1460.0, Easing::EaseInOut,
+                // Then it strokes her head.
+                at 4.6 => 5.15, animate 1460.0 => 588.0, Easing::EaseInOut, at 5.2 => 5.5, animate 588.0 => 655.0, Easing::EaseInOut, at 5.5 => 5.8, animate 655.0 => 588.0, Easing::EaseInOut, at 5.8 => 6.1, animate 588.0 => 655.0, Easing::EaseInOut),
+            down: timeline!(at 0.7 => 1.2, animate 1010.0 => 846.0, Easing::EaseOut, at 3.6 => 4.15, animate 846.0 => 958.0, Easing::EaseIn,
+                at 4.6 => 5.15, animate 958.0 => 330.0, Easing::EaseInOut),
+        }
+    }
+}
+impl Scene for Choose {
+    fn duration(&self) -> Duration<'_> {
+        Duration::Seconds(6.3)
+    }
+    fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+        let now = frame.seconds();
+        let (_, file, wall) = CHOICES.into_iter().rev().find(|c| now >= c.0).unwrap_or(CHOICES[0]);
+        let Some(window) = ctx.get_image(file) else { return Svgr::empty() };
+        // The pointer dips a little on each click.
+        let press = CHOICES[1..].iter().map(|c| 1.0 - ((now - c.0).abs() / 0.12).min(1.0)).fold(0.0, f32::max);
+        fframes::svgr!(<g>
+            <rect width="1920" height="1080" fill={wall} />
+            <g transform={Transform::translate(0.0, frame.animate(&self.rise))}>
+                <rect x="264" y="55" width="1392" height="1000" rx="24" fill={INK} opacity="0.2" />
+                <defs><clipPath id="welcome"><rect x="270" y="45" width="1380" height="990" rx="20" /></clipPath></defs>
+                <image href={window.href()} x="270" y="45" width="1380" height="990" clip-path="url(#welcome)" />
+                <circle cx="299" cy="68" r="9" fill="#ff5f57" />
+                <circle cx="329" cy="68" r="9" fill="#febc2e" />
+                <circle cx="359" cy="68" r="9" fill="#28c840" />
+            </g>
+            <g transform={Transform::translate(frame.animate(&self.across), frame.animate(&self.down) + frame.animate(&self.rise) + press * 7.0)}>
+                <path d="M0 0 V50 L12 39 L20 58 L29 54 L21 36 H37 Z" fill="#111" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" />
+            </g>
         </g>)
     }
 }
