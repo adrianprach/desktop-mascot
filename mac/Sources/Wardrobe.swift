@@ -116,8 +116,8 @@ enum Pattern: String, Choice {
         }
     }
 }
-enum Headwear: String, Choice { case none, beanie, cap, beret, witch, headband, bow
-    var label: String { self == .witch ? "Witch Hat" : rawValue.capitalized }
+enum Headwear: String, Choice { case none, beanie, cap, beret, witch, headband, bow, clip
+    var label: String { self == .witch ? "Witch Hat" : self == .clip ? "Clips and Ribbon" : rawValue.capitalized }
     /// How far it stands above her hair, so speech bubbles clear it.
     var tall: CGFloat { switch self { case .beanie: 0.07; case .witch: 0.21; case .beret, .bow: 0.045; case .cap: 0.025; default: 0 } }
 }
@@ -312,8 +312,8 @@ extension Body {
         switch style.headwear {
         case .none: break
         case .beanie:
-            attach(shaded(dome(0.925, 0.017, color, taller: 0.012)) { 0.92 + 0.13 * abs(sin(atan2($0.x, $0.z) * 16)) }, to: head, plain, line)
-            attach(shaded(ring(0.928, 0.020, (0.0190, 0.0075), color * 0.92)) { 0.90 + 0.15 * abs(sin(atan2($0.x, $0.z) * 24)) }, to: head, plain, line)
+            attach(shaded(dome(0.925, 0.021, color, taller: 0.012)) { 0.92 + 0.13 * abs(sin(atan2($0.x, $0.z) * 16)) }, to: head, plain, line)
+            attach(shaded(ring(0.928, 0.023, (0.0190, 0.0075), color * 0.92)) { 0.90 + 0.15 * abs(sin(atan2($0.x, $0.z) * 24)) }, to: head, plain, line)
             attach(shaded(ball(V3(0, 1.040, c.z), V3(0.030, 0.028, 0.030), color: simd_min(color * 1.18, V3(repeating: 0.94)))) { 0.92 + 0.12 * sin($0.x * 420) * sin($0.y * 400) }, to: head, plain, line)
         case .cap:
             attach(dome(0.930, 0.024, color), to: head, plain, line)
@@ -338,6 +338,18 @@ extension Body {
         case .headband:
 // Over the top from ear to ear.
             attach(strand((0...16).map { let a = mix(-1.42, 1.42, Float($0) / 16); return V3(sin(a) * (0.109 + 0.007), c.y + cos(a) * (skullHeight + 0.006), c.z + 0.030 - 0.020 * abs(sin(a))) }, [(0.0100, 0.0036), (0.0120, 0.0040), (0.0100, 0.0036)], color: color, steps: 60, segments: 14) { V3($0.x, $0.y - c.y, 0) }, to: head, plain, line)
+        case .clip:
+            // Two slides above her left temple, and a small ribbon behind them.
+            func spot(_ turn: Float, _ y: Float, _ off: Float = 0) -> V3 { let r = sqrt(max(0.1, 1 - powf((y - c.y) / (skullHeight + 0.012), 2))) * (1 - 0.06 * smooth(0.93, 0.89, y)); return V3(sin(turn) * (0.114 + off) * r, y, c.z + cos(turn) * (skullFront + 0.014 + off) * r) }
+            for (k, y) in [Float(0.932), 0.914].enumerated() {
+                attach(strand((0...6).map { let f = Float($0) / 6; return spot(0.52 + f * 0.44, y - f * 0.012 + Float(k) * 0.001) }, [(0.0034, 0.0024), (0.0036, 0.0026), (0.0034, 0.0024)], color: rgb(66, 62, 68), steps: 20, segments: 12) { $0 - c }, to: head, plain, line)
+            }
+            let at = spot(1.06, 0.893, 0.004), away = normalize(V3(at.x, 0, at.z - c.z)), side = normalize(cross(V3(0, 1, 0), away))
+            for s in [Float(-1), 1] {
+                attach(strand([at, at + side * s * 0.018 + V3(0, 0.010, 0) + away * 0.004, at + side * s * 0.038 + V3(0, 0.012, 0)], [(0.004, 0.004), (0.013, 0.008), (0.017, 0.004)], color: color, steps: 18, segments: 18) { _ in away }, to: head, plain, line)
+                attach(strand([at, at + side * s * 0.008 + V3(0, -0.024, 0) + away * 0.004, at + side * s * 0.016 + V3(0, -0.050, 0) + away * 0.004], [(0.004, 0.003), (0.0065, 0.0028), (0.0085, 0.0024)], color: color * 0.88, steps: 14, segments: 12) { _ in away }, to: head, plain, line)
+            }
+            attach(ball(at + away * 0.004, V3(0.0075, 0.0085, 0.0075), color: color * 0.9), to: head, plain, line)
         case .bow:
             let at = V3(0.066, 0.984, c.z + 0.050)
             for s in [Float(-1), 1] {

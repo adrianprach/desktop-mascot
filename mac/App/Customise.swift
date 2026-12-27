@@ -48,7 +48,6 @@ struct CustomiseView: View {
     private func toggle(_ title: String, _ key: WritableKeyPath<Style, Bool>) -> some View {
         Toggle(title, isOn: Binding(get: { fitting.style[keyPath: key] }, set: { fitting.style[keyPath: key] = $0 }))
     }
-    private func hair(_ l: Look) -> String { switch l { case .original: "Long"; case .blazer: "Shag"; case .buns: "Space Buns"; case .bob: "Choppy Bob"; case .ponytail: "Side Ponytail" } }
     private func nature(_ l: Look) -> String { switch l { case .original: "Drowsy"; case .blazer: "Cool"; case .buns: "Cosy"; case .bob: "Lively"; case .ponytail: "Strict" } }
 
     var body: some View {
@@ -64,7 +63,7 @@ struct CustomiseView: View {
             Divider()
             VStack(spacing: 0) {
                 Form {
-                    Section("Hair") { choice("Style", \.hair, label: hair); swatches("Colour", \.hairColour) }
+                    Section("Hair") { choice("Cut", \.hair); choice("Fringe", \.fringe); choice("Tied", \.tied); toggle("Double cowlick", \.tufts); swatches("Colour", \.hairColour) }
                     Section("Face") {
                         choice("Eyes", \.eyes); swatches("Eye colour", \.eyeColour)
                         choice("Brows", \.brows); choice("Mouth", \.mouth); toggle("Plaster and scrapes", \.plaster)

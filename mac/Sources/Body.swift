@@ -10,6 +10,8 @@ final class Body {
     let tint: Tint
     let root = SCNNode()
     let hips = SCNNode(), waist = SCNNode(), chest = SCNNode(), neck = SCNNode(), head = SCNNode()
+    /// While hair is being built: how the locks wave (width, how often), and the spring they all follow if not their own.
+    var texture: (Float, Float) = (0, 0), swings: Int?
     let lining = SCNNode()   // the dark inside of the skirt
     var collar: [SCNNode] = [], toe: [SCNNode] = [], helpers: [Helpers] = []   // see Skin.swift
     var upperArm: [SCNNode] = [], foreArm: [SCNNode] = [], hand: [SCNNode] = []   // 0 is screen left when she faces you
@@ -269,14 +271,15 @@ final class Body {
     /// A soft curve out from the waist to her hips, gone again by the hem.
     func hipLine(_ y: Float) -> Float { 1 + 0.13 * smooth(0.590, 0.520, y) * smooth(0.350, 0.475, y) }
     /// Jackets, cardigans and vests are drawn long on the sheet. She wears them hip length and closer in, so the skirt shows and nothing hangs like a sack.
-    let hem: Float = 0.62
+    /// Coats and the dress keep their length.
+    var hem: Float { style.top.coat ? 0.62 : 0.40 }
     private func fitted(_ p: V3) -> V3 {
         guard style.top.longTop else {
             // Short tops end at a high waist, where the skirt begins.
             let w = 1 - 0.045 * smooth(0.67, 0.57, p.y)
             return V3(p.x * w, p.y < 0.66 ? 0.66 - (0.66 - p.y) * 0.80 : p.y, p.z * w)
         }
-        let w = 1 - 0.12 * smooth(0.68, 0.615, p.y) + 0.02 * smooth(0.60, 0.46, p.y)
+        let w = 1 - 0.12 * smooth(0.68, 0.615, p.y) + 0.02 * smooth(0.60, 0.46, p.y) - (style.top.coat ? 0 : 0.085 * smooth(0.53, 0.42, p.y))   // short hems hang straight instead of kicking out
         return V3(p.x * w, p.y < 0.545 ? 0.545 - (0.545 - p.y) * hem : p.y, p.z * w)
     }
     /// Slim sleeves, set in to meet the shoulders. The whole arm goes through this, joints included, so it still bends cleanly.
@@ -643,7 +646,7 @@ final class Body {
         attach(stack([(0.70, 0.038, 0.040, 0.042), (0.720, 0.028, 0.032, 0.035), (0.734, 0.0250, 0.029, 0.032), (0.738, 0.022, 0.025, 0.028)], color: knit), to: chest, plain, line)
         var neck = stack([(0.722, 0.0235, 0.0255, 0.027), (0.81, 0.0225, 0.0245, 0.027)], color: Body.skin * V3(0.86, 0.80, 0.80))
         // Behind, the parting shows hair, not neck.
-        for i in neck.points.indices where style.hair == .original && neck.points[i].z < -0.004 { neck.colors[i] = tint.hairDark }
+        for i in neck.points.indices where style.hair == .original && !style.gathered && neck.points[i].z < -0.004 { neck.colors[i] = tint.hairDark }
         attach(neck, to: chest, plain, line)
         // Sailor collar and the knit behind it, traced from the photo.
         func hem(_ x: Float) -> Float { 766 - 0.0104 * x * x }

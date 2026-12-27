@@ -11,12 +11,14 @@ extension Body {
 
     func buildHair() {
         buildCap()
+        if !style.hair.designed || style.tie != .original { buildSalon(); coat = []; return }
         switch style.hair {
         case .original: longMessy()
         case .blazer: shag()
         case .buns: spaceBuns()
         case .bob: choppyBob()
         case .ponytail: sidePonytail()
+        default: break
         }
         coat = []
     }
@@ -27,7 +29,7 @@ extension Body {
         let c = Body.skull, front = skullFront
         // Skull cap, open at the face.
         var rings: [Ring] = []
-        let tied = style.hair == .buns || style.hair == .ponytail, neat = style.hair != .original, count = neat ? 120 : 40   // combed close to the head at the back
+        let tied = style.gathered, neat = style.hair != .original || tied || style.fringe == .back, count = neat ? 120 : 40   // combed close to the head at the back
         for i in 0...count {
             let a = Float(i) / Float(count) * .pi, s = max(0.004, sin(a))
             rings.append(Ring(c: c + V3(0, -cos(a) * skullHeight, 0), side: V3(1, 0, 0), out: V3(0, 0, 1), w: 0.109 * s, front: front * s, back: skullBack * s, color: tint.hair))
@@ -51,7 +53,7 @@ extension Body {
             for i in cap.points.indices {
                 let p = cap.points[i]
                 // Combed up from the nape, so the back of the head tucks in, with the underside in shade.
-                if p.z < 0 { cap.points[i].z = p.z * (1 - 0.66 * smooth(0.872, 0.785, p.y)) }
+                if p.z < 0 { cap.points[i].z = p.z * (1 - (style.hair == .original ? 0.40 : 0.66) * smooth(0.872, 0.785, p.y)) }
                 cap.colors[i] += (tint.hairDark - cap.colors[i]) * 0.42 * smooth(0.870, 0.852, p.y)
             }
         }
@@ -65,19 +67,26 @@ extension Body {
     private func narrow(_ y: Float) -> Float { 1 - 0.17 * smooth(0.96, 0.87, y) }
     /// Which spring in Swing.hair moves a lock, from where its tip hangs.
     private func group(_ tip: V3) -> Int {
+        if let swings { return swings }
         if style.hair == .ponytail && tip.x > 0.10 && tip.z < -0.06 { return 7 }
         if tip.y > 0.83 && tip.z > 0.03 { return 1 }
         if tip.z > -0.01 { return tip.x < 0 ? 2 : 3 }
         return abs(tip.x) < 0.045 ? 5 : tip.x < 0 ? 4 : 6
     }
-    func lock(_ path: [V3], _ sizes: [(Float, Float)], dark: Float = 0) {
+    func lock(_ path: [V3], _ sizes: [(Float, Float)], dark: Float = 0, blunt: Bool = false) {
         // Loose ends on top go under a hat.
-        if [.beanie, .cap, .beret, .witch].contains(style.headwear) && path.last!.y > 0.955 { return }
+        if style.headwear.covers && path.last!.y > 0.955 { return }
         let base = tint.hair + (tint.hairDark - tint.hair) * dark
         // Longer hair falls closer to the body.
-        let path = path.map { V3($0.x * (1 - 0.17 * smooth(0.96, 0.87, $0.y)), $0.y, $0.z) }
+        var path = path.map { V3($0.x * (1 - 0.17 * smooth(0.96, 0.87, $0.y)), $0.y, $0.z) }, sizes = sizes
+        if texture.0 > 0 {
+            // Waves grow on the way down. Neighbours start at different points.
+            let start = path[0].x * 90 + path.last!.x * 40 + path.last!.z * 25, from = path, widths = sizes, n = 22
+            path = (0...n).map { let t = Float($0) / Float(n), p = curve(from, t), fall = smooth(0.93, 0.80, p.y), a = (from[0].y - p.y) * 2 * .pi * texture.1 / 0.30 + start; return p + V3(sin(a), 0, 0.7 * cos(a)) * texture.0 * fall }
+            sizes = (0...n).map { let t = Float($0) / Float(n); return (max(0.0005, curve(widths.map { $0.0 }, t)), max(0.0005, curve(widths.map { $0.1 }, t))) }
+        }
         let group = Float(self.group(path.last!))
-        let m = strand(path, sizes, color: base, tip: base + (tint.light - tint.hair) * 0.42, steps: 48, segments: 28, tapered: true, out: hairOut).swinging { _ in group }
+        let m = strand(path, sizes, color: base, tip: base + (tint.light - tint.hair) * 0.42, steps: texture.0 > 0 ? 64 : 48, segments: 28, tapered: !blunt, out: hairOut).swinging { _ in group }
         coat.append(m)
         attach(m, to: head, hairMaterial, hairLine)
     }
@@ -91,10 +100,10 @@ extension Body {
         return onSkull(x / 820 / narrow(v), v, lift)
     }
     /// Fringe locks: root to tip, then width and lift.
-    private func bangs(_ fringe: [([(Float, Float)], Float, Float)], clear: Float = 0) {
+    private func bangs(_ fringe: [([(Float, Float)], Float, Float)], clear: Float = 0, blunt: Bool = false) {
     for f in fringe {
         lock([traced(f.0[0].0, f.0[0].1, -0.014), traced(f.0[1].0, f.0[1].1, f.2 * 0.6 + clear * 0.6), traced(f.0[2].0, f.0[2].1, 0.002 + f.2 + clear * 0.5), traced(f.0[3].0, f.0[3].1, 0.003 + f.2 * 0.5 + clear)],
-             [(0.008, 0.004), (f.1 * 0.95, 0.007), (f.1 * 0.8, 0.007), (0.0005, 0.0005)])
+             [(0.008, 0.004), (f.1 * 0.95, 0.007), (f.1 * 0.8, 0.007), blunt ? (f.1 * 0.72, 0.004) : (0.0005, 0.0005)], blunt: blunt)
     }
     }
     private func showBrows() {
@@ -134,13 +143,13 @@ extension Body {
         for k in 0...n { spots[k].z = max(depth[k], ((k > 0 ? depth[k - 1] : depth[k]) + (k < n ? depth[k + 1] : depth[k])) / 2) + 0.0005 }
         attach(strand(spots.map(placed), [(0.0002, 0.0003), (width, 0.0005), (width * 0.9, 0.0005), (0.0002, 0.0003)], color: color, steps: 20, segments: 6, out: view == .front ? hairOut : { V3($0.x, 0, $0.z) }).swinging { p in under[(0...n).min { simd_distance_squared(placed(spots[$0]), p) < simd_distance_squared(placed(spots[$1]), p) }!] }, to: head, hairMaterial, nil)
     }
-    private func hairs(_ list: [([V3], Float)]) {
+    func hairs(_ list: [([V3], Float)]) {
         for (path, w) in list {
             let path = path.map { V3($0.x * narrow($0.y), $0.y, $0.z) }
             attach(strand(path, [(0.0004, 0.0004), (w, w), (w * 0.8, w * 0.8), (0.0003, 0.0003)], color: tint.hairDark, steps: 28, segments: 8, out: hairOut).swinging { [g = Float(group(path.last!))] _ in g }, to: head, hairMaterial, nil)
         }
     }
-    private func flecks() {
+    func flecks() {
         let light = tint.light
         // Flecks of light around the crown and down the front locks: middle, length, lean, width.
         for (x, y, long, lean, w) in [
@@ -157,10 +166,10 @@ extension Body {
         }
     }
 
-    // MARK: Original
-
-    private func longMessy() {
-        // Fringe, traced from the photo in thousandths of her height (x from the middle, y from the floor): root to tip, then width and lift.
+    /// The fringe each of the five was drawn with.
+    func ownFringe() {
+        switch style.hair {
+        case .original:
         let fringe: [([(Float, Float)], Float, Float)] = [
             ([(-40, 972), (-74, 936), (-84, 905), (-90, 866)], 0.016, 0.000),
             ([(-34, 974), (-62, 938), (-69, 902), (-62, 862)], 0.018, 0.003),
@@ -171,8 +180,77 @@ extension Body {
             ([(4, 977), (36, 950), (68, 919), (88, 883)], 0.019, 0.003),
             ([(-6, 978), (13, 951), (38, 922.5), (76, 886)], 0.0170, 0.006),
             ([(-14, 978), (-10, 947), (11, 916), (53, 888)], 0.0148, 0.008)]
-        bangs(fringe)
-        showBrows()
+            bangs(fringe)
+            showBrows()
+        case .blazer:
+        sheetBangs([
+            ([(-30, 972), (-72, 935), (-92, 895), (-98, 838)], 0.018, 0.000), ([(30, 972), (76, 935), (94, 895), (98, 838)], 0.018, 0.000),
+            ([(-26, 974), (-62, 940), (-72, 900), (-68, 852)], 0.015, 0.003), ([(26, 974), (66, 940), (75, 900), (70, 852)], 0.015, 0.003),
+            ([(-22, 975), (-46, 948), (-54, 915), (-56, 878)], 0.010, 0.006),
+            ([(-12, 977), (-20, 950), (-21, 922), (-28, 892)], 0.011, 0.008), ([(-4, 978), (-2, 950), (-3, 920), (-8, 888)], 0.011, 0.006),
+            ([(4, 978), (14, 950), (17, 918), (12, 884)], 0.011, 0.008), ([(12, 977), (32, 950), (36, 918), (30, 880)], 0.011, 0.006), ([(20, 976), (50, 945), (55, 912), (48, 880)], 0.011, 0.004)])
+        case .bob:
+        sheetBangs([
+            ([(-30, 972), (-74, 935), (-92, 895), (-94, 835)], 0.018, 0.000), ([(30, 972), (76, 935), (94, 895), (96, 835)], 0.018, 0.000),
+            ([(-26, 974), (-60, 940), (-71, 900), (-66, 848)], 0.015, 0.003), ([(24, 975), (58, 945), (70, 902), (68, 850)], 0.015, 0.003),
+            ([(-20, 975), (-42, 948), (-50, 910), (-56, 872)], 0.009, 0.006), ([(-14, 977), (-22, 948), (-22, 905), (-14, 866)], 0.012, 0.007),
+            ([(-6, 978), (0, 948), (6, 900), (16, 842)], 0.013, 0.009), ([(4, 978), (24, 950), (32, 905), (34, 860)], 0.013, 0.006), ([(14, 977), (44, 948), (54, 905), (54, 862)], 0.012, 0.004)])
+        case .buns:
+        sheetBangs([
+            ([(-30, 972), (-70, 935), (-86, 895), (-86, 846)], 0.016, 0.000), ([(30, 972), (72, 935), (86, 895), (86, 846)], 0.016, 0.000),
+            ([(-26, 974), (-58, 940), (-67, 900), (-60, 850)], 0.014, 0.003), ([(-12, 977), (-18, 948), (-14, 900), (-4, 848)], 0.014, 0.008),
+            ([(-2, 978), (8, 948), (14, 905), (24, 860)], 0.013, 0.006), ([(8, 978), (30, 948), (40, 910), (46, 870)], 0.012, 0.004), ([(18, 976), (52, 945), (64, 905), (66, 858)], 0.014, 0.002)])
+        case .ponytail:
+        sheetBangs([
+            ([(-30, 972), (-76, 935), (-92, 892), (-98, 836)], 0.017, 0.000), ([(30, 972), (72, 935), (86, 895), (84, 846)], 0.015, 0.000),
+            ([(-26, 974), (-62, 940), (-73, 900), (-70, 848)], 0.014, 0.003), ([(-16, 977), (-30, 948), (-36, 905), (-42, 866)], 0.010, 0.006),
+            ([(-8, 978), (-4, 948), (0, 900), (12, 840)], 0.014, 0.009), ([(4, 978), (22, 948), (34, 905), (40, 864)], 0.013, 0.006), ([(14, 977), (44, 948), (60, 900), (70, 854)], 0.014, 0.004)])
+        default: break
+        }
+    }
+    func cutFringe(_ list: [([(Float, Float)], Float, Float)], blunt: Bool = false) { bangs(list.map { ($0.0.map(fit), $0.1, $0.2) }, clear: style.hair == .original ? 0.002 : 0.013, blunt: blunt) }
+    /// Below a half-up tie, the cut's own lengths.
+    func designedLengths() {
+        switch style.hair {
+        case .blazer: shagLengths()
+        case .bob: bobLengths()
+        default: longLengths()
+        }
+    }
+
+    // MARK: Original
+
+    private func longMessy() {
+        fringe()
+        longLengths()
+        // Loose single hairs, lifting away from the outline.
+        for (path, w) in [
+            ([V3(-0.098, 0.918, 0.022), V3(-0.122, 0.890, 0.024), V3(-0.133, 0.846, 0.024), V3(-0.133, 0.800, 0.022)], 0.0017),
+            ([V3(-0.112, 0.850, 0.000), V3(-0.119, 0.790, 0.006), V3(-0.123, 0.740, 0.004), V3(-0.114, 0.700, 0.000)], 0.0018),
+            ([V3(0.112, 0.856, 0.000), V3(0.119, 0.795, 0.006), V3(0.124, 0.745, 0.004), V3(0.118, 0.700, 0.000)], 0.0018),
+            ([V3(0.116, 0.800, -0.040), V3(0.138, 0.730, -0.046), V3(0.140, 0.670, -0.052), V3(0.154, 0.620, -0.060)], 0.0016),
+            ([V3(-0.020, 0.900, -0.128), V3(-0.030, 0.820, -0.142), V3(-0.052, 0.750, -0.140), V3(-0.074, 0.690, -0.138)], 0.0015)] as [([V3], Float)] {
+            attach(strand(path, [(0.0004, 0.0004), (w, w), (w * 0.8, w * 0.8), (0.0003, 0.0003)], color: tint.hairDark, steps: 28, segments: 8, out: hairOut).swinging { [g = Float(group(path.last!))] _ in g }, to: head, hairMaterial, nil)
+        }
+        let pen = tint.hairDark * 0.60
+        for (points, w) in [
+            ([(-5, 971), (3, 945), (14, 927), (26, 910)], 0.0011), ([(39, 975), (51, 966), (65, 945), (73, 921), (73, 904)], 0.0014),
+            ([(33, 942), (39, 926), (47, 911)], 0.0012), ([(11, 937), (18, 921), (29, 907)], 0.0010), ([(54, 934), (61, 921), (68, 908)], 0.0009),
+            ([(-58, 962), (-69, 941), (-74, 916)], 0.0011), ([(-49, 938), (-51, 921), (-48, 904)], 0.0011), ([(-22, 995), (-33, 993.5), (-41, 994)], 0.0010),
+            ([(66, 880), (70, 840), (70, 792)], 0.0010), ([(57, 862), (60, 812), (56, 762)], 0.0009),
+            ([(-65, 876), (-71, 838), (-72, 790)], 0.0010), ([(-56, 858), (-60, 808), (-55, 760)], 0.0009)] as [([(Float, Float)], Float)] { stroke(points, w, pen) }
+        stroke([(-24, 979), (-19, 985), (-12, 989)], 0.0022, tint.hairDark)
+        flecks()
+        if style.tufts { tufts() }
+    }
+    /// Her double cowlick.
+    func tufts() {
+        // Loose tufts on her right, flicking up and back.
+        lock([V3(-0.026, 0.974, 0.020), V3(-0.066, 0.974, 0.016), V3(-0.094, 0.990, 0.006), V3(-0.104, 1.026, -0.006)], [(0.010, 0.006), (0.014, 0.007), (0.009, 0.006), (0.0005, 0.0005)])
+        lock([V3(-0.050, 0.958, 0.016), V3(-0.092, 0.945, 0.018), V3(-0.118, 0.946, 0.008), V3(-0.146, 0.962, -0.004)], [(0.010, 0.006), (0.013, 0.007), (0.008, 0.005), (0.0005, 0.0005)])
+    }
+
+    private func longLengths() {
         for s in [Float(-1), 1] {
             // Before the ear: overlapping waves that hang in front of her shoulders. The cheek stays clear from the side.
             let w: Float = s < 0 ? 0 : 0.006   // the two sides are not mirror images
@@ -208,27 +286,6 @@ extension Body {
                 }
             }
         }
-        // Loose single hairs, lifting away from the outline.
-        for (path, w) in [
-            ([V3(-0.098, 0.918, 0.022), V3(-0.122, 0.890, 0.024), V3(-0.133, 0.846, 0.024), V3(-0.133, 0.800, 0.022)], 0.0017),
-            ([V3(-0.112, 0.850, 0.000), V3(-0.119, 0.790, 0.006), V3(-0.123, 0.740, 0.004), V3(-0.114, 0.700, 0.000)], 0.0018),
-            ([V3(0.112, 0.856, 0.000), V3(0.119, 0.795, 0.006), V3(0.124, 0.745, 0.004), V3(0.118, 0.700, 0.000)], 0.0018),
-            ([V3(0.116, 0.800, -0.040), V3(0.138, 0.730, -0.046), V3(0.140, 0.670, -0.052), V3(0.154, 0.620, -0.060)], 0.0016),
-            ([V3(-0.020, 0.900, -0.128), V3(-0.030, 0.820, -0.142), V3(-0.052, 0.750, -0.140), V3(-0.074, 0.690, -0.138)], 0.0015)] as [([V3], Float)] {
-            attach(strand(path, [(0.0004, 0.0004), (w, w), (w * 0.8, w * 0.8), (0.0003, 0.0003)], color: tint.hairDark, steps: 28, segments: 8, out: hairOut).swinging { [g = Float(group(path.last!))] _ in g }, to: head, hairMaterial, nil)
-        }
-        let pen = tint.hairDark * 0.60
-        for (points, w) in [
-            ([(-5, 971), (3, 945), (14, 927), (26, 910)], 0.0011), ([(39, 975), (51, 966), (65, 945), (73, 921), (73, 904)], 0.0014),
-            ([(33, 942), (39, 926), (47, 911)], 0.0012), ([(11, 937), (18, 921), (29, 907)], 0.0010), ([(54, 934), (61, 921), (68, 908)], 0.0009),
-            ([(-58, 962), (-69, 941), (-74, 916)], 0.0011), ([(-49, 938), (-51, 921), (-48, 904)], 0.0011), ([(-22, 995), (-33, 993.5), (-41, 994)], 0.0010),
-            ([(66, 880), (70, 840), (70, 792)], 0.0010), ([(57, 862), (60, 812), (56, 762)], 0.0009),
-            ([(-65, 876), (-71, 838), (-72, 790)], 0.0010), ([(-56, 858), (-60, 808), (-55, 760)], 0.0009)] as [([(Float, Float)], Float)] { stroke(points, w, pen) }
-        stroke([(-24, 979), (-19, 985), (-12, 989)], 0.0022, tint.hairDark)
-        flecks()
-        // Loose tufts on her right, flicking up and back.
-        lock([V3(-0.026, 0.974, 0.020), V3(-0.066, 0.974, 0.016), V3(-0.094, 0.990, 0.006), V3(-0.104, 1.026, -0.006)], [(0.010, 0.006), (0.014, 0.007), (0.009, 0.006), (0.0005, 0.0005)])
-        lock([V3(-0.050, 0.958, 0.016), V3(-0.092, 0.945, 0.018), V3(-0.118, 0.946, 0.008), V3(-0.146, 0.962, -0.004)], [(0.010, 0.006), (0.013, 0.007), (0.008, 0.005), (0.0005, 0.0005)])
     }
 
     // MARK: From the sheet
@@ -240,9 +297,9 @@ extension Body {
         return V3(p.0 / 820 / narrow(v), v, z)
     }
     private func sheetBangs(_ list: [([(Float, Float)], Float, Float)]) { bangs(list.map { ($0.0.map(fit), $0.1, $0.2) }, clear: 0.013) }
-    private func mark(_ p: [(Float, Float)], _ w: Float = 0.0011, _ color: V3? = nil, from view: View = .front) { stroke(p.map(fit), w, color ?? tint.hairDark * 0.72, from: view) }
+    func mark(_ p: [(Float, Float)], _ w: Float = 0.0011, _ color: V3? = nil, from view: View = .front) { stroke(p.map(fit), w, color ?? tint.hairDark * 0.72, from: view) }
     /// Locks all the way round the back, from the crown to `bottom`. `reach` is how far out they sit on the way down and at the tip.
-    private func curtain(_ count: Int, bottom: Float, reach: (Float, Float), jag: Float, wide: Float, dark: Float = 0, around: Float = 1.62, seed: Int = 0, flat: Float = 0.80) {
+    func curtain(_ count: Int, bottom: Float, reach: (Float, Float), jag: Float, wide: Float, dark: Float = 0, around: Float = 1.62, seed: Int = 0, flat: Float = 0.80) {
         for i in 0..<count {
             let a = around * (2 * Float(i) / Float(count - 1) - 1), sx = sin(a), sz = -cos(a)
             let j = Float((i * 5 + seed * 3) % 7) / 7 - 0.5, end = bottom + jag * j
@@ -252,21 +309,15 @@ extension Body {
                  [(0.008, 0.005), (wide * 0.92, 0.009), (wide, 0.012), (wide * 0.72, 0.011), (0.0005, 0.0005)], dark: dark > 0 ? dark : max(0, j) * 0.35)
         }
     }
-    private func crownMarks() {
+    func crownMarks() {
         mark([(-16, 984), (-40, 966), (-60, 934)]); mark([(12, 984), (42, 964), (62, 930)])
         mark([(-22, 978), (-14, 986), (-4, 988)], 0.0016); mark([(8, 988), (18, 984), (26, 975)], 0.0016)
     }
 
-    private func shag() {
+    private func shagLengths() {
         curtain(8, bottom: 0.740, reach: (0.108, 0.098), jag: 0.02, wide: 0.034, dark: 0.9, around: 0.95)
         curtain(10, bottom: 0.728, reach: (0.120, 0.112), jag: 0.045, wide: 0.030, around: 1.02, seed: 1, flat: 1.0)
         curtain(8, bottom: 0.790, reach: (0.124, 0.134), jag: 0.045, wide: 0.031, around: 1.02, seed: 2, flat: 0.86)
-        sheetBangs([
-            ([(-30, 972), (-72, 935), (-92, 895), (-98, 838)], 0.018, 0.000), ([(30, 972), (76, 935), (94, 895), (98, 838)], 0.018, 0.000),
-            ([(-26, 974), (-62, 940), (-72, 900), (-68, 852)], 0.015, 0.003), ([(26, 974), (66, 940), (75, 900), (70, 852)], 0.015, 0.003),
-            ([(-22, 975), (-46, 948), (-54, 915), (-56, 878)], 0.010, 0.006),
-            ([(-12, 977), (-20, 950), (-21, 922), (-28, 892)], 0.011, 0.008), ([(-4, 978), (-2, 950), (-3, 920), (-8, 888)], 0.011, 0.006),
-            ([(4, 978), (14, 950), (17, 918), (12, 884)], 0.011, 0.008), ([(12, 977), (32, 950), (36, 918), (30, 880)], 0.011, 0.006), ([(20, 976), (50, 945), (55, 912), (48, 880)], 0.011, 0.004)])
         for s in [Float(-1), 1] {
             let w: Float = s < 0 ? 0 : 8
             // One flat lock before the ear, then loose hair behind it.
@@ -277,12 +328,16 @@ extension Body {
             lock([at(s * 104, 850, -0.052), at(s * 114, 800, -0.062), at(s * 119, 768, -0.082), at(s * 136, 752 + w, -0.116)], [(0.008, 0.005), (0.016, 0.010), (0.011, 0.008), (0.0005, 0.0005)], dark: 0.12)
         }
         lock([at(-66, 955, 0.070), at(-104, 942, 0.098), at(-128, 942, 0.124), at(-152, 955, 0.150)], [(0.006, 0.004), (0.009, 0.005), (0.005, 0.004), (0.0005, 0.0005)])
+    }
+    private func shag() {
+        fringe()
+        shagLengths()
         crownMarks(); flecks()
         for x in [Float(-70), -35, 0, 35, 70] { mark([(x * 0.6, 960), (x, 900), (x * 1.05, 830)], from: .back) }
         looseSides(806)
     }
 
-    private func choppyBob() {
+    private func bobLengths() {
         // Built like Original's back hair, cut short: overlapping locks that thin out to uneven tips.
         for s in [Float(-1), 1] {
             for layer in 0..<2 {
@@ -296,11 +351,6 @@ extension Body {
                 }
             }
         }
-        sheetBangs([
-            ([(-30, 972), (-74, 935), (-92, 895), (-94, 835)], 0.018, 0.000), ([(30, 972), (76, 935), (94, 895), (96, 835)], 0.018, 0.000),
-            ([(-26, 974), (-60, 940), (-71, 900), (-66, 848)], 0.015, 0.003), ([(24, 975), (58, 945), (70, 902), (68, 850)], 0.015, 0.003),
-            ([(-20, 975), (-42, 948), (-50, 910), (-56, 872)], 0.009, 0.006), ([(-14, 977), (-22, 948), (-22, 905), (-14, 866)], 0.012, 0.007),
-            ([(-6, 978), (0, 948), (6, 900), (16, 842)], 0.013, 0.009), ([(4, 978), (24, 950), (32, 905), (34, 860)], 0.013, 0.006), ([(14, 977), (44, 948), (54, 905), (54, 862)], 0.012, 0.004)])
         for s in [Float(-1), 1] {
             let w: Float = s < 0 ? 0 : 6
             // One flat lock before the ear, then loose hair behind it.
@@ -315,6 +365,10 @@ extension Body {
         }
         lock([at(-66, 948, 0.070), at(-104, 934, 0.098), at(-128, 932, 0.124), at(-152, 944, 0.150)], [(0.006, 0.004), (0.009, 0.005), (0.005, 0.004), (0.0005, 0.0005)])
         hairs([([at(104, 930, 0.010), at(128, 905, 0.008), at(140, 875, 0.006), at(142, 850, 0.004)], 0.0017), ([at(-104, 925, 0.010), at(-130, 895, 0.008), at(-138, 865, 0.006), at(-136, 838, 0.004)], 0.0017)])
+    }
+    private func choppyBob() {
+        fringe()
+        bobLengths()
         crownMarks(); flecks()
         // Two crossed pairs of hairpins.
         let pin = rgb(62, 46, 48)
@@ -332,7 +386,7 @@ extension Body {
     }
 
     /// Long thin locks in front of the ears.
-    private func framing(_ tip: Float) {
+    func framing(_ tip: Float) {
         for s in [Float(-1), 1] {
             let w: Float = s < 0 ? 0 : 8
             lock([at(s * 76, 962, 0.026), at(s * 95, 905, 0.012), at(s * 92, 830, 0.006), at(s * 78, 775, 0.014), at(s * 64, tip + w, 0.030)], [(0.010, 0.005), (0.018, 0.010), (0.017, 0.010), (0.0005, 0.0005)])
@@ -340,13 +394,13 @@ extension Body {
         }
     }
     /// The parting and combed lines at the back of tied-up hair.
-    private func combed(_ sides: [Float]) {
+    func combed(_ sides: [Float]) {
         mark([(0, 985), (6, 962), (-5, 940), (6, 915), (-5, 890), (4, 862), (-3, 835), (0, 805)], 0.0013, from: .back)
         for s in sides { for (y0, y1) in [(Float(968), Float(945)), (940, 930), (905, 918), (868, 902), (830, 888)] { mark([(s * 16, y0), (s * 48, (y0 + y1) / 2 + 4), (s * 80, y1)], 0.0010, from: .back) } }
     }
 
     /// Lines drawn back toward the ties, as seen from the side.
-    private func combedSides(both: Bool) {
+    func combedSides(both: Bool) {
         for view in both ? [View.right, .left] : [.left] {   // the ponytail hides her other side
             for (a, y0, b, y1) in [(Float(-6), Float(966), Float(-52), Float(948)), (-14, 928, -50, 926), (-16, 898, -52, 908), (-44, 850, -66, 886), (-58, 830, -82, 872)] {
                 mark([(a, y0), ((a + b) / 2, (y0 + y1) / 2 + 3), (b, y1)], 0.0011, from: view)
@@ -354,17 +408,14 @@ extension Body {
         }
     }
     /// Strands down the side of loose hair.
-    private func looseSides(_ low: Float) {
+    func looseSides(_ low: Float) {
         for view in [View.right, .left] {
             for (x, top) in [(Float(-34), Float(968)), (-60, 955), (-84, 930)] { mark([(x * 0.7, top), (x, 900), (x * 1.05, low + abs(x) * 0.1)], from: view) }
         }
     }
 
     private func spaceBuns() {
-        sheetBangs([
-            ([(-30, 972), (-70, 935), (-86, 895), (-86, 846)], 0.016, 0.000), ([(30, 972), (72, 935), (86, 895), (86, 846)], 0.016, 0.000),
-            ([(-26, 974), (-58, 940), (-67, 900), (-60, 850)], 0.014, 0.003), ([(-12, 977), (-18, 948), (-14, 900), (-4, 848)], 0.014, 0.008),
-            ([(-2, 978), (8, 948), (14, 905), (24, 860)], 0.013, 0.006), ([(8, 978), (30, 948), (40, 910), (46, 870)], 0.012, 0.004), ([(18, 976), (52, 945), (64, 905), (66, 858)], 0.014, 0.002)])
+        fringe()
         framing(716)
         for s in [Float(-1), 1] {
             let c = V3(s * 0.111, 0.934, -0.087), r: Float = 0.045
@@ -388,10 +439,7 @@ extension Body {
     }
 
     private func sidePonytail() {
-        sheetBangs([
-            ([(-30, 972), (-76, 935), (-92, 892), (-98, 836)], 0.017, 0.000), ([(30, 972), (72, 935), (86, 895), (84, 846)], 0.015, 0.000),
-            ([(-26, 974), (-62, 940), (-73, 900), (-70, 848)], 0.014, 0.003), ([(-16, 977), (-30, 948), (-36, 905), (-42, 866)], 0.010, 0.006),
-            ([(-8, 978), (-4, 948), (0, 900), (12, 840)], 0.014, 0.009), ([(4, 978), (22, 948), (34, 905), (40, 864)], 0.013, 0.006), ([(14, 977), (44, 948), (60, 900), (70, 854)], 0.014, 0.004)])
+        fringe()
         framing(728)
         lock([at(-88, 900, 0.010), at(-106, 870, 0.008), at(-120, 842, 0.006), at(-134, 816, 0.002)], [(0.006, 0.004), (0.010, 0.006), (0.007, 0.005), (0.0005, 0.0005)])
         lock([at(-66, 948, 0.070), at(-104, 934, 0.098), at(-128, 932, 0.124), at(-152, 944, 0.150)], [(0.006, 0.004), (0.009, 0.005), (0.005, 0.004), (0.0005, 0.0005)])

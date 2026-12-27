@@ -176,6 +176,20 @@ let old = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(mix)) as!
 need((try? JSONDecoder().decode(Style.self, from: JSONSerialization.data(withJSONObject: old.filter { !["headwear", "bottom", "topPattern"].contains($0.key) })))?.top == .duffle, "opens presets saved before newer parts existed")
 closet.remove("Mine")
 need(Set(Closet.starters.map { $0.name.lowercased() }).count == Closet.starters.count, "ready-made outfits have names of their own")
+// Every cut, tie and fringe builds, bare-headed and under a hat.
+let shareOfHair = Look.allCases.firstIndex(of: look)!
+for (i, tie) in Tied.allCases.enumerated() where i % 5 == shareOfHair {
+    for k in 0..<4 {
+        var s = look.style; s.tied = tie; s.hair = Hair.allCases[(i * 3 + k * 5 + shareOfHair) % Hair.allCases.count]; s.fringe = Fringe.allCases[(i + k) % Fringe.allCases.count]; s.headwear = k % 2 == 0 ? .none : .beanie
+        let made = Body(s); made.hold(Stance(), grounded: true)
+        var points = 0, sound = true
+        made.root.enumerateHierarchy { n, _ in for g in n.geometry?.sources(for: .vertex) ?? [] { points += g.vectorCount }; if !n.boundingSphere.radius.isFinite { sound = false } }
+        need(points > 20000 && sound, "wears \(s.hair.label), \(s.fringe.label), \(tie.label)\(k % 2 == 0 ? "" : " under a hat")")
+    }
+}
+need((try? JSONDecoder().decode(Style.self, from: JSONSerialization.data(withJSONObject: ["hair": "bob"])))?.tied == .original, "opens presets saved before hair could be tied")
+func older(_ hair: String) -> Style? { try? JSONDecoder().decode(Style.self, from: JSONSerialization.data(withJSONObject: ["hair": hair])) }
+need(older("original")?.tufts == true && older("bob")?.tufts == false, "older presets keep or lack the double cowlick as before")
 // Every garment builds and shows. The five test runs share them out.
 let share = Look.allCases.firstIndex(of: Look(rawValue: CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "original") ?? .original)!
 for (i, t) in Top.allCases.enumerated() where i % 5 == share {

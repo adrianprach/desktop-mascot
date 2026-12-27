@@ -134,7 +134,7 @@ enum Height: String, Choice { case short, medium, tall
 
 /// Everything that makes one mascot look and act the way she does. Any part goes with any other.
 struct Style: Hashable, Codable {
-    var hair: Look, hairColour: HairColour
+    var hair: Hair, fringe = Fringe.original, tied = Tied.original, tufts = false, hairColour: HairColour
     var eyes: EyeShape, eyeColour: EyeColour, brows: Brows, mouth: Mouth, plaster = false
     var top: Top, topColour = ClothColour.original, topPattern = Pattern.plain
     var bottom = Bottom.skirt, skirtColour = ClothColour.charcoal, bottomPattern = Pattern.plain, wornHem = false
@@ -151,7 +151,7 @@ struct Style: Hashable, Codable {
     static func surprise() -> Style {
         func any<T: Choice>(_: T.Type) -> T { T.allCases.randomElement()! }
         func who() -> Look { Look.allCases.randomElement()! }
-        return Style(hair: who(), hairColour: any(HairColour.self), eyes: any(EyeShape.self), eyeColour: any(EyeColour.self), brows: any(Brows.self), mouth: any(Mouth.self), plaster: .random(in: 0..<5) == 0,
+        return Style(hair: any(Hair.self), fringe: Bool.random() ? any(Fringe.self) : .original, tied: Bool.random() ? any(Tied.self) : .original, tufts: Bool.random(), hairColour: any(HairColour.self), eyes: any(EyeShape.self), eyeColour: any(EyeColour.self), brows: any(Brows.self), mouth: any(Mouth.self), plaster: .random(in: 0..<5) == 0,
                      top: any(Top.self), topColour: any(ClothColour.self), topPattern: Int.random(in: 0..<3) == 0 ? any(Pattern.self) : .plain, bottom: any(Bottom.self), skirtColour: any(ClothColour.self), bottomPattern: Int.random(in: 0..<4) == 0 ? any(Pattern.self) : .plain, wornHem: .random(in: 0..<5) == 0, legs: any(Legwear.self), legColour: any(LegColour.self), bandage: .random(in: 0..<5) == 0,
                      shoes: any(Shoes.self), shoeColour: any(ShoeColour.self), headwear: Bool.random() ? any(Headwear.self) : .none, glasses: .random(in: 0..<4) == 0, scarf: .random(in: 0..<5) == 0, apron: .random(in: 0..<8) == 0, extraColour: any(ClothColour.self), height: any(Height.self), nature: who())
     }
@@ -161,11 +161,11 @@ extension Look {
     /// The five as they come.
     var style: Style {
         switch self {
-        case .original: Style(hair: self, hairColour: .ash, eyes: .calm, eyeColour: .slate, brows: .level, mouth: .flat, top: .sailor, legs: .tights, legColour: .umber, shoes: .loafers, shoeColour: .espresso, nature: self)
-        case .blazer: Style(hair: self, hairColour: .red, eyes: .sleepy, eyeColour: .stone, brows: .raised, mouth: .smirk, top: .blazer, legs: .tights, legColour: .umber, shoes: .loafers, shoeColour: .brown, height: .tall, nature: self)
-        case .buns: Style(hair: self, hairColour: .lilac, eyes: .calm, eyeColour: .plum, brows: .soft, mouth: .small, top: .cardigan, legs: .loose, legColour: .grey, bandage: true, shoes: .canvas, shoeColour: .plum, height: .short, nature: self)
-        case .bob: Style(hair: self, hairColour: .rose, eyes: .sleepy, eyeColour: .dusk, brows: .raised, mouth: .grin, plaster: true, top: .scarf, wornHem: true, legs: .short, legColour: .charcoal, shoes: .loafers, shoeColour: .tan, height: .short, nature: self)
-        case .ponytail: Style(hair: self, hairColour: .sand, eyes: .sleepy, eyeColour: .moss, brows: .stern, mouth: .frown, top: .vest, legs: .loose, legColour: .cream, shoes: .loafers, shoeColour: .brown, nature: self)
+        case .original: Style(hair: Hair(rawValue: rawValue)!, tufts: true, hairColour: .ash, eyes: .calm, eyeColour: .slate, brows: .level, mouth: .flat, top: .sailor, legs: .tights, legColour: .umber, shoes: .loafers, shoeColour: .espresso, nature: self)
+        case .blazer: Style(hair: Hair(rawValue: rawValue)!, hairColour: .red, eyes: .sleepy, eyeColour: .stone, brows: .raised, mouth: .smirk, top: .blazer, legs: .tights, legColour: .umber, shoes: .loafers, shoeColour: .brown, height: .tall, nature: self)
+        case .buns: Style(hair: Hair(rawValue: rawValue)!, hairColour: .lilac, eyes: .calm, eyeColour: .plum, brows: .soft, mouth: .small, top: .cardigan, legs: .loose, legColour: .grey, bandage: true, shoes: .canvas, shoeColour: .plum, height: .short, nature: self)
+        case .bob: Style(hair: Hair(rawValue: rawValue)!, hairColour: .rose, eyes: .sleepy, eyeColour: .dusk, brows: .raised, mouth: .grin, plaster: true, top: .scarf, wornHem: true, legs: .short, legColour: .charcoal, shoes: .loafers, shoeColour: .tan, height: .short, nature: self)
+        case .ponytail: Style(hair: Hair(rawValue: rawValue)!, hairColour: .sand, eyes: .sleepy, eyeColour: .moss, brows: .stern, mouth: .frown, top: .vest, legs: .loose, legColour: .cream, shoes: .loafers, shoeColour: .brown, nature: self)
         }
     }
 }
@@ -176,7 +176,7 @@ extension Style {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ k: CodingKeys, _ or: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? or }
         self = Look.original.style
-        hair = try c.decode(Look.self, forKey: .hair); hairColour = read(.hairColour, hairColour)
+        hair = try c.decode(Hair.self, forKey: .hair); fringe = read(.fringe, fringe); tied = read(.tied, tied); tufts = read(.tufts, hair == .original); hairColour = read(.hairColour, hairColour)
         eyes = read(.eyes, eyes); eyeColour = read(.eyeColour, eyeColour); brows = read(.brows, brows); mouth = read(.mouth, mouth); plaster = read(.plaster, plaster)
         top = read(.top, top); topColour = read(.topColour, topColour); topPattern = read(.topPattern, topPattern)
         bottom = read(.bottom, bottom); skirtColour = read(.skirtColour, skirtColour); bottomPattern = read(.bottomPattern, bottomPattern); wornHem = read(.wornHem, wornHem)
