@@ -1,0 +1,6 @@
+.picker { position: absolute; bottom: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; opacity: 0.45; transition: opacity 0.2s ease; }
+.picker:hover { opacity: 1; }
+.pick { width: 52px; height: 52px; padding: 0; border: 3px solid transparent; border-radius: 26px; background: #fff3f0; overflow: hidden; }
+.pick:hover { background: #ffffff; }
+.pick.chosen { border-color: #a4506a; }
+.pick img { width: 46px; height: 46px; }
