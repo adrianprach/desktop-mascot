@@ -66,3 +66,7 @@ Her own little dance is built in. She can also play MMD motion files (`.vmd`) th
 
 - Demo lettering: [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic), SIL Open Font License 1.1.
 - Built with help from [Claude Code](https://claude.com/claude-code).
+
+## Licence
+
+The code and the character art are under the [MIT License](LICENSE). The font in `demo/media` is not part of that: it stays under the SIL Open Font License 1.1. Dance motion files are not included and keep their authors' own terms.
