@@ -17,6 +17,8 @@ struct Swing {
     private static let cloth = Group(at: V3(0, 0.05, 0.08), stiff: 78, damp: 5.6, give: 0.7, inward: 0)
 
     private(set) var locks = [V3](repeating: .zero, count: hair.count), tie = V3.zero
+    /// A push from her hand on the locks at screen left, 0 to 1.
+    var toss: Float = 0
     private var speeds = [V3](repeating: .zero, count: hair.count), tieSpeed = V3.zero
     private var head = Track(), chest = Track()
 
@@ -48,6 +50,7 @@ struct Swing {
         for (i, g) in Swing.hair.enumerated() {
             let phase = Float(i) * 0.9
             var w = want(head, g) + V3(sin(clock * 1.3 + phase) * 0.003, sin(clock * 0.9 + phase) * 0.002, sin(clock * 1.1 + phase) * 0.002)
+            if g.at.x <= 0 && g.at.z < 0.1 && i > 1 { w += V3(-0.09, 0.07, -0.05) * toss * (i == 5 ? 0.5 : 1) }
             w = simd_clamp(w, V3(-0.09, -0.02, -0.09), V3(0.09, 0.07, 0.09))
             speeds[i] += ((w - locks[i]) * g.stiff - speeds[i] * g.damp) * dt
             locks[i] += speeds[i] * dt

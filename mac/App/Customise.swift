@@ -48,7 +48,6 @@ struct CustomiseView: View {
     private func toggle(_ title: String, _ key: WritableKeyPath<Style, Bool>) -> some View {
         Toggle(title, isOn: Binding(get: { fitting.style[keyPath: key] }, set: { fitting.style[keyPath: key] = $0 }))
     }
-    private func nature(_ l: Look) -> String { switch l { case .original: "Drowsy"; case .blazer: "Cool"; case .buns: "Cosy"; case .bob: "Lively"; case .ponytail: "Strict"; case .pip: "Cheeky" } }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -92,7 +91,7 @@ struct CustomiseView: View {
                         if fitting.style.top.longTop { toggle("Apron", \.apron) }
                         swatches("Accessory colour", \.extraColour, from: ClothColour.allCases.filter { $0 != .original })
                     }
-                    Section("Character") { choice("Height", \.height); choice("Personality", \.nature, label: nature) }
+                    Section("Character") { choice("Height", \.height); choice("Personality", \.nature, label: { $0.temper }) }
                 }
                 .formStyle(.grouped)
                 Divider()

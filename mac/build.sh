@@ -11,7 +11,7 @@ wait $a
 if [ $checks = 1 ]; then
 # Every check for every character, side by side.
 runs=()
-for who in original blazer buns bob ponytail pip; do
+for who in original blazer buns bob ponytail pip mira; do
     .build/test ".build/moves-$who.png" "$who" > ".build/test-$who.log" 2>&1 & runs+=("$!:$who")
 done
 bad=0
@@ -24,7 +24,9 @@ fi
 app=".build/openwaifu.app"; rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp .build/app "$app/Contents/MacOS/openwaifu"
+"$app/Contents/MacOS/openwaifu" --pictures "$app/Contents/Resources"   # the characters, for the welcome and settings windows
 [ -f AppIcon.icns ] && cp AppIcon.icns "$app/Contents/Resources/"
+cp MenuIcon.png MenuIcon@2x.png "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

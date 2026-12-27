@@ -4,12 +4,12 @@ import SceneKit
 //   pose OUT.png            Original facing front with her arms out, like the photo
 //   pose --sheet FOLDER     every character from the front, side and back, like the character sheet
 func save(_ image: CGImage, _ path: String) { try! NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path)) }
-let stage = Stage()
+let stage = Stage(.sailor)
 stage.shadow.isHidden = true
 if CommandLine.arguments[1] == "--sheet" {
     stage.frame(below: 0.06, height: 1.12)
     for look in Look.allCases {
-        stage.wear(look)
+        stage.wear(look == .original ? .sailor : look.style)
         for (view, turn) in [("front", Float(0)), ("side", -.pi / 2), ("back", .pi)] {
             stage.body.root.simdEulerAngles = V3(0, turn, 0)
             save(stage.image(1300, 1600), CommandLine.arguments[2] + "/\(look.rawValue)-\(view).png")

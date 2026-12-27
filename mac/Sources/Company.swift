@@ -47,7 +47,7 @@ extension Mascot {
         say(notes.timer, always: true); ask(Habit.clock)
     }
     func focus() {
-        countdown = Countdown(.focus, Countdown.focus, from: now())
+        countdown = Countdown(.focus, focusLength, from: now())
         say(notes.focus, always: true); ask(Habit.study)
     }
     func stopCounting() {
@@ -65,8 +65,8 @@ extension Mascot {
         }
         switch c.kind {
         case .timer: countdown = nil; say(notes.ring, always: true); if free { perform(.wave) }
-        case .focus: countdown = Countdown(.rest, Countdown.rest, from: now()); say(notes.rest, always: true); if free { perform(.stretch) }
-        case .rest: countdown = Countdown(.focus, Countdown.focus, from: now()); say(notes.again, always: true); if free { perform(Habit.study) }
+        case .focus: countdown = Countdown(.rest, restLength, from: now()); say(notes.rest, always: true); if free { perform(.stretch) }
+        case .rest: countdown = Countdown(.focus, focusLength, from: now()); say(notes.again, always: true); if free { perform(Habit.study) }
         }
         onRing()
     }
@@ -107,6 +107,8 @@ extension Look {
             morning: ["Good morning. You're on time. Good."], night: ["Go to bed. That's an order."], back: ["You took your time."], battery: ["Your battery is low. Plan ahead."], charged: ["Good. Was that so hard?"])
         case .pip: Notes(timer: ["The countdown to my plan begins."], ring: ["Time's up! All part of the plan.", "Aha! Time."], focus: ["Secret project time. Shh."], rest: ["Break! Snacks, phase one."], again: ["Phase two. To the desk!"],
             morning: ["Morning! I've been plotting for hours."], night: ["Even masterminds sleep, you know."], back: ["You're back! I touched nothing. Why?"], battery: ["Low battery. I suspect sabotage."], charged: ["Power! More power!"])
+        case .mira: Notes(timer: ["I'll time you. Impress me."], ring: ["Time. Did you win?", "Time's up. I was counting."], focus: ["We focus now. First to fidget loses."], rest: ["Break. You kept up. Mostly."], again: ["Rematch. To the desk."],
+            morning: ["Good morning. I was up first."], night: ["Sleep. You can try to beat me tomorrow."], back: ["You're back. I kept your place."], battery: ["Low battery. Even you can fix that."], charged: ["See? You can be taught."])
         }
     }
 }

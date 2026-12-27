@@ -47,6 +47,7 @@ final class Mascot {
     var borrow: (_ short: Bool) -> Routine? = { _ in nil }
 
     /// Time she is keeping, and the clock she goes by.
+    var focusLength = Countdown.focus, restLength = Countdown.rest
     var countdown: Countdown?, now: () -> Date = { Date() }, shown = false
     var onRing: () -> Void = {}
     /// How she knows the time of day and the like, asked every few seconds. Nil when she is not to notice.
@@ -291,10 +292,15 @@ final class Mascot {
         case .bob: (0.45, 5.9, 0.47)
         case .ponytail: (0.38, 5.7, 0.41)
         case .pip: (0.40, 5.8, 0.42)
+        case .mira: (0.32, 4.8, 0.40)
         }
     }
     /// Hands resting on her hips where a pocket would be: swing, out, elbow, elbow out.
     private static let pocket = SIMD4<Float>(-0.179, 0.270, 0.477, -0.695)
+    /// Hands on her hips, elbows wide.
+    private static let akimbo = SIMD4<Float>(-0.332, 0.642, 0.422, -1.495)
+    /// Hands held behind her back.
+    private static let clasped = SIMD4<Float>(-0.433, -0.020, -0.090, -0.796)
     private static func set(_ t: inout Pose, _ i: Int, _ a: SIMD4<Float>) { t.armSwing[i] = a[0]; t.armOut[i] = a[1]; t.elbow[i] = a[2]; t.elbowOut[i] = a[3] }
 
     /// Arm angles for a hand resting in her lap: swing, out, elbow, elbow out.
@@ -330,6 +336,9 @@ final class Mascot {
                 for i in 0..<2 { Mascot.set(&t, i, [0.21, -0.17 + breath * 0.008, 0.18, -0.16]) }
             case .bob: t.armOut += SIMD2(repeating: 0.03); t.lean += 0.05; t.roll += sin(clock * 2.2) * 0.012   // never quite still
             case .pip: t.tilt *= 1.15; t.lean -= 0.02; t.headRoll += 0.04; t.roll += sin(clock * 1.5) * 0.010   // rocking a little, pleased with herself
+            case .mira:   // chin up, one hand on her hip
+                Mascot.set(&t, 1, Mascot.akimbo); t.wrist[1] = 0.35; t.curl[1] = 1.8
+                t.tilt *= 1.1; t.lean -= 0.03
             case .ponytail: t.tilt *= 0.72; t.thigh *= 0.5; t.knee *= 0.5; t.elbow -= SIMD2(repeating: 0.12); t.lean -= 0.02   // straight as a ruler
             }
         }
@@ -341,7 +350,7 @@ final class Mascot {
             t.headYaw -= t.yaw * 0.4
             t.headPitch = max(-0.35, min(0.3, -dy * 0.35))
             t.headRoll = sin(clock * 0.7) * 0.03
-            if !seated { t.headPitch += nature == .original ? 0.04 : nature == .ponytail ? -0.04 : 0; t.headRoll += nature == .buns ? 0.05 : nature == .blazer ? -0.05 : 0 }
+            if !seated { t.headPitch += nature == .original ? 0.04 : nature == .ponytail ? -0.04 : nature == .mira ? -0.07 : 0; t.headRoll += nature == .buns ? 0.05 : nature == .blazer ? -0.05 : 0 }
             e.gaze = SIMD2(Double((max(-1, min(1, dx * 1.4)) * 4).rounded() / 4), Double((max(-1, min(1, dy * 1.4)) * 4).rounded() / 4))
             t.roll = sin(clock * 0.8) * 0.008
         }
@@ -364,6 +373,9 @@ final class Mascot {
             case .buns: t.armSwing *= 0.45; t.elbow = SIMD2(repeating: 0.55); t.headRoll = s * 0.06; t.lean = 0.06   // small soft steps
             case .bob: t.armSwing *= 1.7; t.elbow = SIMD2(repeating: 0.85); t.knee += SIMD2(repeating: 0.10); t.lean = 0.09; t.roll = s * 0.03; e.smile = 0.5   // half running already
             case .pip: t.armSwing *= 1.35; t.elbow = SIMD2(repeating: 0.45); t.headRoll = s * 0.05; t.lean = 0.02; t.headPitch -= 0.05; e.smile = 0.4   // a bit of a skip
+            case .mira:   // in no hurry, hands behind her back, nose in the air
+                for i in 0..<2 { Mascot.set(&t, i, Mascot.clasped) }
+                t.wrist = SIMD2(0.55, 0.75); t.curl = SIMD2(repeating: 1.5); t.lean = -0.02; t.twist = s * 0.05; t.headPitch = -0.07; e.smile = 0.3
             case .ponytail: t.elbow = SIMD2(repeating: 0.14); t.lean = 0; t.twist = s * 0.03; t.headPitch = 0; t.armSwing *= 1.1   // marching
             }
             k = 1 - exp(-16 * dt)
@@ -410,6 +422,7 @@ final class Mascot {
             case .buns: t.headRoll += 0.06
             case .bob: let quick = sin(clock * 5) * smooth(0.95, 1, seat); t.knee = SIMD2(max(0, quick), max(0, -quick)) * -0.38; t.roll += sin(clock * 2.5) * 0.02
             case .pip: t.headRoll += sin(clock * 1.2) * 0.05; t.lean -= 0.03
+            case .mira: t.knee = .zero; t.lean -= 0.06; t.headPitch -= 0.07; t.headRoll += 0.05
             case .ponytail: t.knee = .zero; t.lean -= 0.02; t.headPitch -= 0.04
             }
         case .bow:
@@ -425,11 +438,11 @@ final class Mascot {
             t.wrist = SIMD2(0.25, 0.1); t.curl = SIMD2(3.4, 1.6)
             t.headRoll = 0.11 + sin(clock * 0.9) * 0.02; t.headPitch = -0.06; e.gaze = SIMD2(0.5, 0.75); t.yaw = 0.18; t.headYaw = 0.05
         case .hips:
-            t.armSwing = SIMD2(repeating: -0.332); t.armOut = SIMD2(repeating: 0.642 + breath * 0.01); t.elbow = SIMD2(repeating: 0.422); t.elbowOut = SIMD2(repeating: -1.495)
+            for i in 0..<2 { Mascot.set(&t, i, Mascot.akimbo) }; t.armOut += SIMD2(repeating: breath * 0.01)
             t.wrist = SIMD2(repeating: 0.35); t.curl = SIMD2(repeating: 1.8); t.lean = -0.05; e.smile = max(e.smile, 0.5)
         case .behind:
             // Hands behind her back, leaning over a little to look at you.
-            t.armSwing = SIMD2(repeating: -0.433); t.armOut = SIMD2(repeating: -0.020); t.elbow = SIMD2(repeating: -0.090); t.elbowOut = SIMD2(repeating: -0.796)
+            for i in 0..<2 { Mascot.set(&t, i, Mascot.clasped) }
             t.wrist = SIMD2(0.55, 0.75); t.curl = SIMD2(repeating: 1.5); t.lean = 0.10; t.headPitch -= 0.06; t.headRoll = 0.10 * sin(clock * 0.8); e.smile = max(e.smile, 0.4)
         case .own:
             let on = smooth(0, 0.5, time) * (1 - smooth(4.5, 5, time))
@@ -458,6 +471,17 @@ final class Mascot {
                 Mascot.set(&t, 1, Mascot.pocket); t.wrist[1] = 0.3; t.curl[1] = 1.6
                 if let a = Habit.arms["wag"]?[0] { Mascot.set(&t, 0, a.lowHalf); t.palm[0] = a[4]; t.lift[0] = a[5]; t.wrist[0] = a[6] + sin(time * 7) * 0.24; t.curl[0] = a[7]; t.point[0] = 1 }
                 t.headRoll = 0.08 + sin(time * 3.5) * 0.03; t.headPitch = -0.05; t.lean -= 0.02; e.smile = 0.7; e.gaze = SIMD2(0, 0)
+            case .mira:
+                // Gathers her hair, tosses it back over her shoulder, then a hand on each hip.
+                let toss = smooth(1.2, 1.5, time), home = smooth(2.3, 3.0, time)
+                Mascot.set(&t, 1, Mascot.akimbo); t.wrist[1] = 0.35; t.curl[1] = 1.8
+                let gather = (Habit.arms["twirl"]?[0] ?? .zero)
+                let flung = SIMD4<Float>(0.10, 1.05, 0.45, 0.95)
+                Mascot.set(&t, 0, simd_mix(simd_mix(gather.lowHalf, flung, SIMD4(repeating: toss)), Mascot.akimbo, SIMD4(repeating: home)))
+                t.palm[0] = gather[4] * (1 - toss); t.lift[0] = gather[5] * (1 - toss); t.wrist[0] = mix(gather[6], 0.35, toss); t.curl[0] = mix(mix(1.6, 0.5, toss), 1.8, home)
+                let shake = toss * (1 - smooth(1.7, 2.3, time))
+                t.headRoll = 0.08 * (1 - toss) - 0.12 * shake + 0.05 * home; t.headYaw += 0.10 * (1 - toss) - 0.22 * shake; t.headPitch -= 0.06 + 0.08 * shake
+                e.lid = shake > 0.4 ? 1 : 0; e.smile = 0.6; k = 1 - exp(-13 * dt)
             case .ponytail:
                 // Arms crossed, tapping one foot.
                 Mascot.set(&t, 0, [0.492, 0.051, 0.437, -1.402]); Mascot.set(&t, 1, [0.347, 0.046, 0.395, -1.385])
@@ -526,6 +550,7 @@ final class Mascot {
 
         let yaw = pose.yaw + spin
         lastFeet = feet
+        trail.toss = mode == .own && nature == .mira ? smooth(1.2, 1.4, time) * (1 - smooth(1.65, 1.95, time)) : 0
         trail.follow(stage.body, at: V3(Float(feet.x) / h, Float(feet.y) / h, 0), clock: clock, dt: dt)
 
         frameTime = dt; apply(yaw)

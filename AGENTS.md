@@ -10,7 +10,7 @@ Add notes for this project below.
 
 ## This project
 
-`mac/` is the floating desktop version: a Swift app, separate from Clay, with all six characters in jointed 3D (right-click or menu bar > Character). The Clay game still uses the flat drawings.
+`mac/` is the floating desktop version: a Swift app, separate from Clay, with all seven characters in jointed 3D (right-click or menu bar > Character). The Clay game still uses the flat drawings.
 
 - `mac/update.sh` is for people who cloned the project: it pulls, builds without the checks and reopens the app. Run the full `build.sh` before pushing.
 - `mac/build.sh` tests and builds `mac/openwaifu.app`. `Sources/Look.swift` lists the characters: colours, face, lines. `Body.swift` is the skeleton and body they share plus Original's uniform, `Hair.swift` all the hair, `Outfit.swift` the other four outfits, `Face.swift` the drawn face, `Mascot.swift` the behaviour (she kneels to sit; `seat` folds the legs and the skirt shader's `lap` keeps them covered), `Window.swift` the see-through window.
@@ -24,7 +24,7 @@ Add notes for this project below.
 
 ### Clay game
 
-openwaifu is a desktop mascot with six switchable characters: five from `art/character-sheet.webp`, plus Pip. The bundle id stays `local.desktop-mascot`, because presets are saved under it. Keep them innocent, platonic companions.
+openwaifu is a desktop mascot with seven switchable characters: five from `art/character-sheet.webp`, plus Pip and Mira (Mira only in `mac/`). The bundle id stays `local.desktop-mascot`, because presets are saved under it. Keep them innocent, platonic companions.
 
 - `python3 tools/cut_sheet.py` cuts the views out of the sheet; `python3 tools/make_faces.py` then makes the closed and happy eyes and the picker portraits.
 - `src/mascot/cast.ts` lists the characters and their lines. `figure.ts` draws and bends a drawing. `behavior.ts` holds the moods and reactions.
@@ -55,6 +55,12 @@ Demo (`demo/`): an fframes video for the README. `demo/record/record.sh` films t
 
 Little habits (`Habits.swift`): `Habit` lists them, `shape` sets her pose and face, `Props` draws the phone, can, marble, pen, notebook and desk. Seated ones wait until she is on the chair (`Mascot.next`). Hand positions come from `Habit.arms`, solved so each hand lands on a spot while arms stay out of her body; solve again instead of guessing. The desk's height and distance suit her elbows, so change them together with the solved arms. `Pose.point` keeps the index finger straight.
 
-Pip (`Look.pip`) is an original character designed here. The user's sheet for her looked like an existing anime character, so only the cheeky mood was kept. Do the same for any other sheet that resembles one. Mira is a preset in `Closet` the user asked for by name: blonde and smug, with hair and clothes designed here.
+Pip (`Look.pip`) is an original character designed here. The user's sheet for her looked like an existing anime character, so only the cheeky mood was kept. Do the same for any other sheet that resembles one. Mira (`Look.mira`) is the user's own request: blonde and smug, in the look they settled on in the customise window. Where Pip schemes out loud, Mira is composed and sure she has already won: short dry lines, compliments given grudgingly. She stands with a hand on her hip, walks with her hands behind her back, and her own pose is a hair toss (`Swing.toss` pushes the locks her hand lets go of).
 
 Keeping you company (`Company.swift`): `Countdown` ends at a wall-clock `Date`, never by adding up frames, so it survives sleep; tests move `Mascot.now`. While `focusing` she goes from one desk habit straight to the next, and `.idle` and `.chair` send her back to `.study`. `notice` gets `Senses` every 5 seconds (read in `App/Senses.swift`) and remarks once on each thing; keep it to the time, battery and idle seconds, nothing about what the user types or opens. Lines about timers use `say(always:)` because the user asked for them. The newspaper's fold is worked out from her two hands (`Props.place`), so change poses, not the paper. `Press.swift` draws its pages and the clock face.
+
+Names: the characters are Noa (`original`), Remy (`blazer`), Plum (`buns`), Juno (`bob`), Tess (`ponytail`), Pip and Mira. Only `Look.label` has the names; the raw values stay, because saved presets use them. Haircuts keep descriptive names. Noa wears the look the user settled on (white pinafore, canvas shoes, short). `Style.sailor` is her drawn uniform: the comparison tools use it and it fills gaps in older presets, so leave it as it is.
+
+Welcome and settings: `App/Welcome.swift` and `App/Settings.swift`, with shared pieces (pictures, room colours, bubble) in `App/Room.swift`. `Sources/Preferences.swift` holds every setting; change settings only there, and `App.follow` passes them on to her. `build.sh` has the app draw the characters into its own resources (`--pictures`), so the windows show the current looks. The welcome opens by itself only for someone with no saved character; start the app with `--welcome` or `--settings` to see them. Welcome keeps fixed colours in dark mode on purpose.
+
+Icons: Noa peeking over the edge. Edit `art/icon.svg` (app) or `art/menu-icon.svg` (menu bar, one colour), then run `tools/make_icon.sh` and commit what it writes in `mac/`.

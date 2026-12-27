@@ -54,7 +54,7 @@ This gets the latest version, rebuilds the app and opens it again. Your saved lo
 ### Where things are
 
 - `mac/Sources`: the character. `Body`, `Hair`, `Salon`, `Outfit` and `Wardrobe` build her, `Mascot` decides what she does, `Swing` and `Skin` make her move smoothly.
-- `mac/App`: the menu and the customise window.
+- `mac/App`: the menu and the welcome, settings and customise windows.
 - `mac/Tests`: the checks.
 - `demo`: the video above.
 - `main.ts` and `src`: the first Clay version.

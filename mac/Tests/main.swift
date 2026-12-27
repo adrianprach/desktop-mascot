@@ -33,7 +33,7 @@ m.perform(.idle)
 var leans: [Float] = []
 for _ in 0..<40 { run(1); if m.mode != .idle { m.perform(.idle) }; leans.append(m.pose.tilt) }
 need(leans.max()! > 0.02 && leans.min()! < -0.02, "shifts her weight from one leg to the other")
-m.perform(.idle); run(1); need(m.mode != .idle || m.pose.armOut.max() < 0, "arms hang loosely by her sides")
+m.perform(.idle); run(1); need(m.mode != .idle || (look == .mira ? m.pose.armOut[0] < 0 && m.pose.armOut[1] > 0.5 : m.pose.armOut.max() < 0), look == .mira ? "stands with one hand on her hip" : "arms hang loosely by her sides")
 m.walk(to: start); run(2)
 m.perform(.wave); run(1); snap("wave")
 m.perform(.stretch); run(1.4); snap("stretch")
@@ -129,6 +129,9 @@ m.ask(.wave); run(8); need(m.mode == .habit && m.habit.desk, "and after waving")
 pass(Countdown.focus + 1); need(rings == 3 && m.countdown?.kind == .rest && m.mode == .stretch, "calls a break and stretches")
 pass(Countdown.rest + 1); need(rings == 4 && m.focusing, "and starts again after it"); run(4); need(m.mode == .habit && m.habit.desk, "back at her desk")
 m.stopCounting(); run(2); need(m.countdown == nil && m.sunk == 0 && props.showing == 0, "puts the desk away when you stop")
+m.focusLength = 45 * 60; m.restLength = 600; m.focus(); let longer = m.countdown?.length; m.countdown!.ends = m.now(); m.watch()
+need(longer == 2700 && m.countdown?.kind == .rest && m.countdown?.length == 600, "keeps the focus and break lengths you choose")
+m.stopCounting(); m.focusLength = Countdown.focus; m.restLength = Countdown.rest; m.perform(.idle); run(2)
 // Noticing your day, once for each thing.
 var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
 func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date { utc.date(from: DateComponents(year: 2027, month: 3, day: day, hour: hour, minute: minute))! }
@@ -226,10 +229,30 @@ let was = m.feet; run(30); need(m.mode == .idle && m.feet == was, "stays put whi
 var odd = true
 for _ in 0..<6 { let s = Style.surprise(); m.wear(s); run(0.2); if f.stage.style != s || f.stage.scene.rootNode.childNodes.count != 5 { odd = false } }
 need(odd, "surprise looks all work"); m.wear(look.style); run(0.5)
+// Settings are kept, and the login switch always shows what macOS says.
+do {
+    struct No: Error {}
+    let own = "desktop-mascot-settings-\(look.rawValue)", d = UserDefaults(suiteName: own)!; d.removePersistentDomain(forName: own)
+    var on = false, refuse = false, changes = 0
+    let login = Preferences.Login(isOn: { on }, set: { if refuse { throw No() }; on = $0 }, waiting: { false })
+    let p = Preferences(d, login: login); p.changed = { changes += 1 }
+    need(p.height == 280 && p.chatty && p.notices && p.focus == 25 && p.rest == 5 && p.chime && !p.login && p.isNew, "settings start as before")
+    p.height = 380; p.chatty = false; p.notices = false; p.focus = 45; p.rest = 10; p.chime = false; p.welcomed()
+    let q = Preferences(d, login: login)
+    need(changes == 6 && q.height == 380 && !q.chatty && !q.notices && q.focus == 45 && q.rest == 10 && !q.chime && !q.isNew, "settings are there next time")
+    p.openAtLogin(true); need(p.login && p.loginNote == nil, "opens at login when asked")
+    refuse = true; p.openAtLogin(false); need(p.login && p.loginNote != nil, "says so when macOS refuses")
+    d.removePersistentDomain(forName: own); d.set("bob", forKey: "look"); need(!Preferences(d, login: login).isNew, "does not welcome someone who already has a character")
+    d.removePersistentDomain(forName: own)
+}
 // Presets survive a restart. A settings file of their own keeps the user's safe.
 let suite = "desktop-mascot-test-\(look.rawValue)", settings = UserDefaults(suiteName: suite)!; settings.removePersistentDomain(forName: suite)
 settings.set("bob", forKey: "look"); need(Closet(settings).worn == Look.bob.style, "keeps the character chosen before presets existed")
-let closet = Closet(settings); need(closet.save(" Mine ", mix) && closet.save("Other", look.style) && !closet.save("blazer", mix) && !closet.save("  ", mix), "saves presets, but not over the five or without a name")
+var pips = Look.mira.style; pips.nature = .pip
+func reopened() -> Look { Closet(settings).worn.nature }
+settings.removeObject(forKey: "miraHerself"); Closet(settings).worn = pips; let moved = reopened(); Closet(settings).worn = pips
+need(moved == .mira && reopened() == .pip, "a Mira saved with Pip's ways gets her own once, and may be given Pip's again")
+let closet = Closet(settings); need(closet.save(" Mine ", mix) && closet.save("Other", look.style) && !closet.save(Look.blazer.label.lowercased(), mix) && !closet.save("  ", mix), "saves presets, but not over the five or without a name")
 closet.worn = mix; need(Closet(settings).saved == [Preset(name: "Mine", style: mix), Preset(name: "Other", style: look.style)] && Closet(settings).worn == mix, "presets and her last look are there next time")
 closet.save("mine", look.style); need(Closet(settings).saved.count == 2 && Closet(settings).saved[0].style == look.style, "saving under the same name replaces it")
 settings.set((settings.array(forKey: "presets") ?? []) + [Data("broken".utf8)], forKey: "presets"); need(Closet(settings).saved.count == 2, "one unreadable preset does not lose the rest")
@@ -237,7 +260,7 @@ let old = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(mix)) as!
 need((try? JSONDecoder().decode(Style.self, from: JSONSerialization.data(withJSONObject: old.filter { !["headwear", "bottom", "topPattern"].contains($0.key) })))?.top == .duffle, "opens presets saved before newer parts existed")
 closet.remove("Mine")
 need(Set(Closet.starters.map { $0.name.lowercased() }).count == Closet.starters.count, "ready-made outfits have names of their own")
-let mira = Closet.starters.first { $0.name == "Mira" }!.style; m.wear(mira); run(0.5); need(f.stage.style == mira && mira.nature == .pip && mira.hairColour == .gold, "Mira is ready to pick"); snap("Mira"); m.wear(look.style); run(0.5)
+let mira = Closet.starters.first { $0.name == "Mira" }!.style; m.wear(mira); run(0.5); need(f.stage.style == mira && mira.nature == .mira && mira.hairColour == .gold, "Mira is ready to pick"); snap("Mira"); m.wear(look.style); run(0.5)
 // Every cut, tie and fringe builds, bare-headed and under a hat.
 let shareOfHair = Look.allCases.firstIndex(of: look)!
 for (i, tie) in Tied.allCases.enumerated() where i % Look.allCases.count == shareOfHair {

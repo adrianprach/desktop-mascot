@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 
 final class App: NSObject, NSApplicationDelegate {
@@ -5,28 +6,43 @@ final class App: NSObject, NSApplicationDelegate {
     private var status: NSStatusItem!
     private var timer: Timer?
     private var last = CACurrentMediaTime()
-    private let sizes: [(String, CGFloat)] = [("Small", 200), ("Medium", 280), ("Large", 380)]
     private let store = UserDefaults.standard
     private lazy var closet = Closet(store)
-    private var customiser: NSWindow?
+    private lazy var preferences = Preferences(store, login: .init(isOn: { [.enabled, .requiresApproval].contains(SMAppService.mainApp.status) },
+        set: { if $0 { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }, waiting: { SMAppService.mainApp.status == .requiresApproval }))
+    private var customiser: NSWindow?, settings: NSWindow?, greeter: NSWindow?, present: Present?
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        store.register(defaults: ["height": 280.0, "chatty": true, "notices": true])
-        floater = Floater(height: store.double(forKey: "height"), style: closet.worn)
-        floater.mascot.chatty = store.bool(forKey: "chatty")
+        floater = Floater(height: preferences.height, style: closet.worn)
+        preferences.changed = { [unowned self] in follow() }; follow()
         floater.mascot.borrow = { short in Dance.here.filter { !(short && $0.long) }.randomElement()?.load() }
-        floater.mascot.senses = store.bool(forKey: "notices") ? Senses.read : nil
-        floater.mascot.onRing = { [unowned self] in floater.ring(); NSSound(named: "Glass")?.play() }
+        floater.mascot.onRing = { [unowned self] in floater.ring(); if preferences.chime { NSSound(named: "Glass")?.play() } }
         floater.view.makeMenu = { [unowned self] in menu() }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        status.button?.image = NSImage(systemSymbolName: "figure.wave", accessibilityDescription: "openwaifu")
+        let icon = Bundle.main.image(forResource: "MenuIcon") ?? NSImage(systemSymbolName: "figure.wave", accessibilityDescription: nil)
+        icon?.isTemplate = true; icon?.accessibilityDescription = "openwaifu"   // a template follows light and dark menu bars
+        status.button?.image = icon
         status.menu = NSMenu(); status.menu!.delegate = self
+        if preferences.isNew { welcome() } else { arrive() }
+        if CommandLine.arguments.contains("--customise") { customise() }
+        if CommandLine.arguments.contains("--settings") { showSettings() }
+        if CommandLine.arguments.contains("--welcome") { welcome() }
+    }
+    /// She comes onto the desktop. A new user has chosen her first.
+    private func arrive() {
+        guard timer == nil else { return }
         callOver()
         floater.tick(0.016)
         floater.panel.orderFrontRegardless()
         floater.mascot.say(floater.stage.style.nature.lines.hello)
         run(at: floater.rate)
-        if CommandLine.arguments.contains("--customise") { customise() }
+    }
+    /// Do as the settings say.
+    private func follow() {
+        let m = floater.mascot
+        if m.height != preferences.height { floater.resize(preferences.height) }
+        m.chatty = preferences.chatty; m.senses = preferences.notices ? Senses.read : nil
+        m.focusLength = Double(preferences.focus) * 60; m.restLength = Double(preferences.rest) * 60
     }
     /// Move her once for each frame drawn, and change pace with what she is doing.
     private func run(at rate: Int) {
@@ -49,11 +65,11 @@ final class App: NSObject, NSApplicationDelegate {
         let cast = NSMenu(), who = m.addItem(withTitle: "Character", action: nil, keyEquivalent: "")
         for (i, p) in closet.all.enumerated() {
             if i == Closet.starters.count { cast.addItem(.separator()) }
-            let entry = cast.addItem(withTitle: p.name, action: #selector(change), keyEquivalent: ""); entry.target = self; entry.tag = i
+            let entry = cast.addItem(withTitle: p.name, action: #selector(pickCharacter), keyEquivalent: ""); entry.target = self; entry.tag = i
             entry.state = p.style == floater.stage.style ? .on : .off
         }
         who.submenu = cast
-        item("Customise…", #selector(customise))
+        item("Customise…", #selector(customise)); item("Settings…", #selector(showSettings))
         if floater.mascot.mode == .routine { item("Stop Dancing", #selector(stopDance)) }
         let moves = NSMenu(), ask = m.addItem(withTitle: "Ask Her To", action: nil, keyEquivalent: "")
         for (i, move) in App.moves.enumerated() {
@@ -77,11 +93,11 @@ final class App: NSObject, NSApplicationDelegate {
         }
         for n in [5, 15, 25] { choice("\(n) Minutes", #selector(startTimer), tag: n) }
         choice("Other…", #selector(otherTimer)); clock.addItem(.separator())
-        choice("Focus Sessions (25 Minutes, Then a 5 Minute Break)", #selector(focus))
-        item("Notice My Day", #selector(toggleNotices), on: floater.mascot.senses != nil)
-        item("Speech Bubbles", #selector(toggleChat), on: floater.mascot.chatty)
+        choice("Focus Sessions (\(preferences.focus) Minutes, Then a \(preferences.rest) Minute Break)", #selector(focus))
+        item("Notice My Day", #selector(toggleNotices), on: preferences.notices)
+        item("Speech Bubbles", #selector(toggleChat), on: preferences.chatty)
         m.addItem(.separator())
-        for (i, s) in sizes.enumerated() { item(s.0, #selector(setSize), tag: i, on: floater.mascot.height == s.1) }
+        for (i, s) in Preferences.sizes.enumerated() { item(s.name, #selector(setSize), tag: i, on: preferences.height == s.height) }
         m.addItem(.separator())
         let quit = m.addItem(withTitle: "Quit openwaifu", action: #selector(NSApplication.terminate), keyEquivalent: ""); quit.target = NSApp
     }
@@ -90,20 +106,64 @@ final class App: NSObject, NSApplicationDelegate {
         floater.mascot.place(CGPoint(x: min(max(p.x, area.minX + 150), area.maxX - 150), y: area.minY + area.height * 0.35), falling: true)
     }
     private static let moves: [(String, Mode)] = [("Sit on a Chair", .chair), ("Sit on the Floor", .sit), ("Yawn", .yawn), ("Dance", .dance), ("Wave", .wave), ("Stretch", .stretch), ("Spin", .spin), ("Bow", .bow), ("Think", .think), ("Put Hands on Hips", .hips), ("Put Hands Behind Back", .behind), ("Do Her Own Pose", .own)]
-    @objc private func change(_ i: NSMenuItem) {
+    @objc private func pickCharacter(_ i: NSMenuItem) {
         let all = closet.all
         guard i.tag < all.count else { return }
-        floater.mascot.become(all[i.tag].style); closet.worn = all[i.tag].style; fitting?.style = all[i.tag].style
+        change(to: all[i.tag].style)
+    }
+    private func change(to style: Style) {
+        guard style != floater.stage.style else { return }
+        floater.mascot.become(style); closet.worn = style; fitting?.style = style; present?.style = style
+    }
+    private func window(_ title: String, _ view: some View, edgeToEdge: Bool = false) -> NSWindow {
+        let c = NSHostingController(rootView: view); if edgeToEdge { c.safeAreaRegions = [] }
+        let w = NSWindow(contentViewController: c)
+        w.title = title; w.isReleasedWhenClosed = false; w.delegate = self
+        return w
+    }
+    /// A window drawn right up to its top edge.
+    private func bare(_ title: String, _ size: NSSize, _ view: some View) -> NSWindow {
+        let w = window(title, view, edgeToEdge: true)
+        w.styleMask = [.titled, .closable, .fullSizeContentView]; w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden
+        w.setContentSize(size); w.center()
+        return w
+    }
+    @objc private func showSettings() {
+        preferences.refresh()
+        if settings == nil {
+            let p = Present(floater.stage.style, closet.all); present = p
+            let tall = min(800, (NSScreen.main?.visibleFrame.height ?? 800) - 20)
+            settings = bare("Settings", NSSize(width: 780, height: tall), SettingsView(preferences: preferences, her: p, height: tall, wear: { [unowned self] in change(to: $0) }, customise: { [unowned self] in customise() }, welcome: { [unowned self] in welcome() }))
+        }
+        NSApp.activate(); settings!.makeKeyAndOrderFront(nil)
+    }
+    private func welcome() {
+        preferences.refresh()
+        if greeter == nil {
+            let before = floater.stage.style   // so choosing the one who is already here keeps her outfit
+            greeter = bare("Welcome", NSSize(width: 920, height: 660), WelcomeView(preferences: preferences, who: before.nature, bring: { [unowned self] look in
+                let style = look == before.nature ? before : look.style
+                if timer == nil { floater.mascot.wear(style); closet.worn = style; present?.style = style } else { change(to: style) }
+                preferences.welcomed(); arrive(); standBeside()
+            }, done: { [unowned self] in greeter?.close() }))
+        }
+        NSApp.activate(); greeter!.makeKeyAndOrderFront(nil)
+    }
+    /// Next to the welcome window where there is room, not in front of its words.
+    private func standBeside() {
+        guard let w = greeter, let area = w.screen?.visibleFrame else { return }
+        let reach = CGFloat(preferences.height) * 0.35, left = w.frame.minX - reach, right = w.frame.maxX + reach
+        let x = left > area.minX + reach ? left : right < area.maxX - reach ? right : w.frame.minX + reach
+        floater.mascot.place(CGPoint(x: x, y: area.minY + area.height * 0.35), falling: true)
     }
     private var fitting: Fitting?
     @objc private func customise() {
         if customiser == nil {
             let f = Fitting(closet, style: floater.stage.style) { [unowned self] in
                 guard $0 != floater.stage.style else { return }
-                floater.mascot.wear($0); closet.worn = $0
+                floater.mascot.wear($0); closet.worn = $0; present?.style = $0
             }
-            let w = NSWindow(contentViewController: NSHostingController(rootView: CustomiseView(fitting: f)))
-            w.title = "Customise"; w.styleMask = [.titled, .closable, .miniaturizable]; w.isReleasedWhenClosed = false; w.delegate = self; w.center()
+            let w = window("Customise", CustomiseView(fitting: f)); w.styleMask = [.titled, .closable, .miniaturizable]; w.center()
             fitting = f; customiser = w
         }
         floater.mascot.posing = true
@@ -129,19 +189,24 @@ final class App: NSObject, NSApplicationDelegate {
             a.informativeText = "That isn't a time I can count. Try minutes, like 10, or 1:30, up to 10 hours."
         }
     }
-    @objc private func toggleNotices() {
-        let on = floater.mascot.senses == nil
-        floater.mascot.senses = on ? Senses.read : nil; store.set(on, forKey: "notices")
-    }
-    @objc private func toggleChat() { floater.mascot.chatty.toggle(); store.set(floater.mascot.chatty, forKey: "chatty") }
-    @objc private func setSize(_ i: NSMenuItem) { floater.resize(sizes[i.tag].1); store.set(Double(sizes[i.tag].1), forKey: "height") }
+    @objc private func toggleNotices() { preferences.notices.toggle() }
+    @objc private func toggleChat() { preferences.chatty.toggle() }
+    @objc private func setSize(_ i: NSMenuItem) { preferences.height = Preferences.sizes[i.tag].height }
 }
 extension App: NSWindowDelegate {
-    func windowWillClose(_ n: Notification) { floater.mascot.posing = false; customiser = nil; fitting = nil }
+    func windowWillClose(_ n: Notification) {
+        switch n.object as? NSWindow {
+        case customiser: floater.mascot.posing = false; customiser = nil; fitting = nil; present?.presets = closet.all
+        case settings: settings = nil; present = nil
+        case greeter: greeter = nil; preferences.welcomed(); arrive()   // she comes even if nobody was chosen
+        default: break
+        }
+    }
 }
 extension App: NSMenuDelegate { func menuNeedsUpdate(_ m: NSMenu) { fill(m) } }
 
 let app = NSApplication.shared
+if let i = CommandLine.arguments.firstIndex(of: "--pictures"), i + 1 < CommandLine.arguments.count { try Portrait.save(to: CommandLine.arguments[i + 1]); exit(0) }   // for build.sh
 let delegate = App()
 app.delegate = delegate
 app.setActivationPolicy(.accessory)

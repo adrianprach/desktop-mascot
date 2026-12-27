@@ -165,22 +165,27 @@ extension Look {
     /// The starting characters as they come.
     var style: Style {
         switch self {
-        case .original: Style(hair: Hair(rawValue: rawValue)!, tufts: true, hairColour: .ash, eyes: .calm, eyeColour: .slate, brows: .level, mouth: .flat, top: .sailor, legs: .tights, legColour: .umber, shoes: .loafers, shoeColour: .espresso, nature: self)
-        case .blazer: Style(hair: Hair(rawValue: rawValue)!, hairColour: .red, eyes: .sleepy, eyeColour: .stone, brows: .raised, mouth: .smirk, top: .blazer, legs: .tights, legColour: .umber, shoes: .loafers, shoeColour: .brown, height: .tall, nature: self)
+        // The look the user settled on in the customise window. `Style.sailor` is how she was drawn.
+        case .original: Style(hair: Hair(rawValue: rawValue)!, tufts: true, hairColour: .ash, eyes: .calm, eyeColour: .slate, brows: .level, mouth: .flat, top: .pinafore, topColour: .white, legs: .tights, legColour: .umber, shoes: .canvas, shoeColour: .espresso, height: .short, nature: self)
+        case .blazer: Style(hair: Hair(rawValue: rawValue)!, hairColour: .red, eyes: .sleepy, eyeColour: .stone, brows: .raised, mouth: .smirk, top: .blazer, legs: .tights, legColour: .umber, shoes: .loafers, shoeColour: .brown, nature: self)
         case .buns: Style(hair: Hair(rawValue: rawValue)!, hairColour: .lilac, eyes: .calm, eyeColour: .plum, brows: .soft, mouth: .small, top: .cardigan, legs: .loose, legColour: .grey, bandage: true, shoes: .canvas, shoeColour: .plum, height: .short, nature: self)
         case .bob: Style(hair: Hair(rawValue: rawValue)!, hairColour: .rose, eyes: .sleepy, eyeColour: .dusk, brows: .raised, mouth: .grin, plaster: true, top: .scarf, wornHem: true, legs: .short, legColour: .charcoal, shoes: .loafers, shoeColour: .tan, height: .short, nature: self)
         case .ponytail: Style(hair: Hair(rawValue: rawValue)!, hairColour: .sand, eyes: .sleepy, eyeColour: .moss, brows: .stern, mouth: .frown, top: .vest, legs: .loose, legColour: .cream, shoes: .loafers, shoeColour: .brown, nature: self)
         case .pip: Style(hair: .curls, fringe: .side, hairColour: .apricot, eyes: .sly, eyeColour: .green, brows: .raised, mouth: .smirk, top: .bomber, topColour: .green, skirtColour: .navy, bottomPattern: .plaid, legs: .short, legColour: .cream, shoes: .canvas, shoeColour: .red, headwear: .clip, extraColour: .red, height: .short, nature: self)
+        // The user's own request: blonde and smug. The look is the one they settled on in the customise window.
+        case .mira: Style(hair: .mullet, fringe: .side, hairColour: .gold, eyes: .sharp, eyeColour: .violet, brows: .level, mouth: .smirk, top: .vest, topColour: .sky, legs: .tights, legColour: .charcoal, shoes: .boots, shoeColour: .plum, height: .short, nature: self)
         }
     }
 }
 
 extension Style {
+    /// Noa as in `art/original-smooth.webp`. The comparison tools use it, and it fills in what older presets leave out, so do not change it.
+    static let sailor = Style(hair: .original, tufts: true, hairColour: .ash, eyes: .calm, eyeColour: .slate, brows: .level, mouth: .flat, top: .sailor, legs: .tights, legColour: .umber, shoes: .loafers, shoeColour: .espresso, nature: .original)
     /// Reads what is there and fills in the rest, so presets saved before a part existed still open.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ k: CodingKeys, _ or: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? or }
-        self = Look.original.style
+        self = Style.sailor
         hair = try c.decode(Hair.self, forKey: .hair); fringe = read(.fringe, fringe); tied = read(.tied, tied); tufts = read(.tufts, hair == .original); hairColour = read(.hairColour, hairColour)
         eyes = read(.eyes, eyes); eyeColour = read(.eyeColour, eyeColour); brows = read(.brows, brows); mouth = read(.mouth, mouth); plaster = read(.plaster, plaster)
         top = read(.top, top); topColour = read(.topColour, topColour); topPattern = read(.topPattern, topPattern)
@@ -203,8 +208,6 @@ final class Closet {
     private static let outfits: [Preset] = {
         func make(_ name: String, _ look: Look, _ change: (inout Style) -> Void) -> Preset { var s = look.style; s.wornHem = false; s.bandage = false; change(&s); return Preset(name: name, style: s) }
         return [
-            // The user's own request: blonde and smug. The look is the one the user settled on in the customise window.
-            make("Mira", .pip) { $0.hair = .mullet; $0.fringe = .side; $0.hairColour = .gold; $0.eyes = .sharp; $0.eyeColour = .violet; $0.brows = .level; $0.top = .vest; $0.topColour = .sky; $0.skirtColour = .charcoal; $0.bottomPattern = .plain; $0.legs = .tights; $0.legColour = .charcoal; $0.shoes = .boots; $0.shoeColour = .plum; $0.headwear = .none; $0.extraColour = .wine },
             make("Lazy Sunday", .bob) { $0.top = .hoodie; $0.topColour = .sky; $0.bottom = .trousers; $0.skirtColour = .grey; $0.shoes = .canvas },
             make("Winter Walk", .original) { $0.top = .duffle; $0.topColour = .original; $0.scarf = true; $0.headwear = .beanie; $0.extraColour = .wine; $0.shoes = .boots },
             make("Rainy Trench", .blazer) { $0.top = .trench; $0.topColour = .original; $0.bottom = .trousers; $0.skirtColour = .charcoal; $0.headwear = .beret; $0.extraColour = .wine },
@@ -225,7 +228,15 @@ final class Closet {
     /// What she wore last.
     var worn: Style {
         get {
-            if let d = store.data(forKey: "style"), let s = try? JSONDecoder().decode(Style.self, from: d) { return s }
+            if let d = store.data(forKey: "style"), var s = try? JSONDecoder().decode(Style.self, from: d) {
+                // Mira had Pip's ways before she had her own. Asked once, so choosing Pip's for her later still sticks.
+                if !store.bool(forKey: "miraHerself") {
+                    store.set(true, forKey: "miraHerself")
+                    var own = s; own.nature = .mira
+                    if s.nature == .pip && own == Look.mira.style { s = own; store.set(try? JSONEncoder().encode(s), forKey: "style") }
+                }
+                return s
+            }
             return (Look(rawValue: store.string(forKey: "look") ?? "") ?? .original).style
         }
         set { store.set(try? JSONEncoder().encode(newValue), forKey: "style") }
