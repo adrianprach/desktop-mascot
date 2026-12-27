@@ -8,7 +8,7 @@ swiftc -O Sources/*.swift App/*.swift -o .build/app & a=$!
 wait $t; wait $a
 # Every check for every character, side by side.
 runs=()
-for who in original blazer buns bob ponytail; do
+for who in original blazer buns bob ponytail pip; do
     .build/test ".build/moves-$who.png" "$who" > ".build/test-$who.log" 2>&1 & runs+=("$!:$who")
 done
 bad=0

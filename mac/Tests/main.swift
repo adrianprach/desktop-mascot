@@ -23,7 +23,7 @@ mouse = CGPoint(x: m.feet.x + 500, y: m.feet.y + 500); run(1); need(m.pose.headY
 need(f.panel.ignoresMouseEvents, "clicks beside her pass through to other apps")
 mouse = CGPoint(x: m.feet.x - 500, y: m.feet.y + 100); run(1); need(m.pose.headYaw < -0.2, "looks left"); snap("look left")
 mouse = CGPoint(x: m.feet.x, y: m.feet.y + 130); run(0.1); need(!f.panel.ignoresMouseEvents, "clicks on her reach her")
-let tall = CGFloat(look.style.height.scale)   // the five are not all the same height
+let tall = CGFloat(look.style.height.scale)   // they are not all the same height
 let start = m.feet.x
 m.walk(to: start + 200); run(0.6); snap("walk 1"); run(0.3); snap("walk 2"); run(0.3); snap("walk 3")
 need(m.mode == .walk && m.feet.x > start + 40 && m.pose.yaw > 1, "turns and walks right")
@@ -86,6 +86,22 @@ m.ask(.chair); run(2); m.ask(.chair); run(1.5); need(m.mode != .chair && chair.i
 for (p, name) in [(Mode.bow, "bow"), (.think, "think"), (.hips, "hands on hips"), (.behind, "hands behind back"), (.own, "her own pose")] {
     m.perform(.idle); run(0.6); m.ask(p); run(1.3); snap(name); let there = m.mode == p; run(6); need(there && m.mode != p, "finishes: \(name)")
 }
+// Little habits, with whatever she holds.
+let props = f.stage.props; mouse = CGPoint(x: m.feet.x + 300, y: m.feet.y + 60)
+for h in Habit.allCases {
+    m.perform(.idle); run(h.seated ? 0.3 : 0.8); m.ask(h); var waited: Float = 0
+    while m.mode != .habit && waited < 6 { run(0.1); waited += 0.1 }
+    let there = m.mode == .habit && m.habit == h && m.seated == h.seated; run(2.4); snap(h.label)
+    let b = f.stage.body, hands = b.hand.map { $0.simdWorldPosition / b.size }
+    need(there && m.mode == .habit && hands.allSatisfy { $0.x.isFinite && $0.y > 0.2 && $0.y < 1.15 }, "habit: \(h.label)")
+    need(props.showing == [.phone, .can, .turn, .examine].filter { $0 == h }.count + (h.desk ? 1 : 0) + (h == .pen ? 2 : 0), "holds only what she needs: \(h.label)")
+    if h.desk { need(hands.contains { $0.y > Props.top && $0.y < Props.top + 0.30 } && hands.allSatisfy { $0.y > Props.top }, "her hands stay above the desk: \(h.label)") }
+    run(h.length); need(m.mode != .habit || m.habit != h, "finishes: \(h.label)")
+}
+m.ask(Habit.pen); run(3); m.perform(.idle); run(1.5); need(props.showing == 0 && m.sunk == 0, "puts everything away and stands up")
+m.ask(Habit.prop); run(3.5); mouse = CGPoint(x: m.feet.x, y: m.feet.y + (m.brow - m.sunk) * 280)
+f.view.mouseDown(with: event(.leftMouseDown)); mouse.y += 40; f.view.mouseDragged(with: event(.leftMouseDragged)); run(0.6)
+need(m.mode == .held && props.showing == 0, "the desk goes when she is picked up"); f.view.mouseUp(with: event(.leftMouseUp)); run(1.5); mouse = CGPoint(x: m.feet.x + 300, y: m.feet.y + 60)
 m.perform(.idle); run(1); m.walk(to: spot); run(4); m.perform(.idle)
 m.ask(.yawn); run(1.6); snap("yawn"); run(2.2); need(m.mode == .idle, "finishes a yawn")
 let stage = m.feet
@@ -153,7 +169,7 @@ m.perform(.idle); mouse = CGPoint(x: m.feet.x + 300, y: m.feet.y + 60); run(1)
 let place = m.feet, others = Look.allCases.filter { $0 != look } + [look]
 var changed = true
 for next in others { m.become(next); run(1.5); if f.stage.style != next.style || f.stage.scene.rootNode.childNodes.filter({ $0 === f.stage.body.root }).count != 1 || m.feet != place { changed = false } }
-need(changed && f.stage.style == look.style && f.stage.scene.rootNode.childNodes.count == 4, "changes into every character on the spot")
+need(changed && f.stage.style == look.style && f.stage.scene.rootNode.childNodes.count == 5, "changes into every character on the spot")
 m.ask(.sit); run(2); m.become(others[0]); run(1.5); need(m.sunk == 0 && m.mode != .fall, "can change while sitting"); m.become(look); run(1.5)
 
 // Any part goes with any other, and a new face does not need a new build.
@@ -163,7 +179,7 @@ let same = f.stage.body; mix.eyes = .bright; mix.mouth = .cat; mix.nature = .bob
 need(f.stage.body === same && f.stage.style == mix, "changes her face, height and personality without a new build")
 let was = m.feet; run(30); need(m.mode == .idle && m.feet == was, "stays put while being customised"); m.posing = false
 var odd = true
-for _ in 0..<6 { let s = Style.surprise(); m.wear(s); run(0.2); if f.stage.style != s || f.stage.scene.rootNode.childNodes.count != 4 { odd = false } }
+for _ in 0..<6 { let s = Style.surprise(); m.wear(s); run(0.2); if f.stage.style != s || f.stage.scene.rootNode.childNodes.count != 5 { odd = false } }
 need(odd, "surprise looks all work"); m.wear(look.style); run(0.5)
 // Presets survive a restart. A settings file of their own keeps the user's safe.
 let suite = "desktop-mascot-test-\(look.rawValue)", settings = UserDefaults(suiteName: suite)!; settings.removePersistentDomain(forName: suite)
@@ -178,7 +194,7 @@ closet.remove("Mine")
 need(Set(Closet.starters.map { $0.name.lowercased() }).count == Closet.starters.count, "ready-made outfits have names of their own")
 // Every cut, tie and fringe builds, bare-headed and under a hat.
 let shareOfHair = Look.allCases.firstIndex(of: look)!
-for (i, tie) in Tied.allCases.enumerated() where i % 5 == shareOfHair {
+for (i, tie) in Tied.allCases.enumerated() where i % Look.allCases.count == shareOfHair {
     for k in 0..<4 {
         var s = look.style; s.tied = tie; s.hair = Hair.allCases[(i * 3 + k * 5 + shareOfHair) % Hair.allCases.count]; s.fringe = Fringe.allCases[(i + k) % Fringe.allCases.count]; s.headwear = k % 2 == 0 ? .none : .beanie
         let made = Body(s); made.hold(Stance(), grounded: true)

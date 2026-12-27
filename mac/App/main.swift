@@ -58,6 +58,8 @@ final class App: NSObject, NSApplicationDelegate {
             let title = floater.mascot.seated && move.1 == (floater.mascot.onChair ? .chair : .sit) ? "Stand Up" : move.0
             let entry = moves.addItem(withTitle: title, action: #selector(askHer), keyEquivalent: ""); entry.target = self; entry.tag = i
         }
+        let small = NSMenu(), more = moves.addItem(withTitle: "Little Habits", action: nil, keyEquivalent: ""); more.submenu = small
+        for (i, h) in Habit.allCases.enumerated() { let entry = small.addItem(withTitle: h.label, action: #selector(askHabit), keyEquivalent: ""); entry.target = self; entry.tag = i }
         let dances = Dance.here
         if !dances.isEmpty { moves.addItem(.separator()) }
         for (i, d) in dances.enumerated() {
@@ -95,6 +97,7 @@ final class App: NSObject, NSApplicationDelegate {
         NSApp.activate(); customiser!.makeKeyAndOrderFront(nil)
     }
     @objc private func askHer(_ i: NSMenuItem) { floater.mascot.ask(App.moves[i.tag].1) }
+    @objc private func askHabit(_ i: NSMenuItem) { floater.mascot.ask(Habit.allCases[i.tag]) }
     @objc private func dance(_ i: NSMenuItem) {
         let dances = Dance.here
         if i.tag < dances.count, let r = dances[i.tag].load() { floater.mascot.perform(r) }

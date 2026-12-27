@@ -10,7 +10,7 @@ Add notes for this project below.
 
 ## This project
 
-`mac/` is the floating desktop version: a Swift app, separate from Clay, with all five characters in jointed 3D (right-click or menu bar > Character). The Clay game still uses the flat drawings.
+`mac/` is the floating desktop version: a Swift app, separate from Clay, with all six characters in jointed 3D (right-click or menu bar > Character). The Clay game still uses the flat drawings.
 
 - `mac/build.sh` tests and builds `mac/Desktop Mascot.app`. `Sources/Look.swift` lists the characters: colours, face, lines. `Body.swift` is the skeleton and body they share plus Original's uniform, `Hair.swift` all the hair, `Outfit.swift` the other four outfits, `Face.swift` the drawn face, `Mascot.swift` the behaviour (she kneels to sit; `seat` folds the legs and the skirt shader's `lap` keeps them covered), `Window.swift` the see-through window.
 - `mac/compare.sh` renders her in the pose of `art/original-smooth.webp` and compares the two with OpenCV (in `.venv`), area by area. It prints a table and writes `.agents/compare.png`, plus `.agents/compare-close.png` with her face and hand magnified under a ruler and `.agents/compare-hair.png` with her hair and collar. Look at the picture too: the score misses seams and stray lines.
@@ -51,3 +51,7 @@ Chair and poses: `Chair.swift` is a little school chair in the scene, shown only
 Screen edges: the window must never straddle two screens, or macOS passes it back and forth and she flickers. `Floater.tick` keeps the panel inside one screen and slides `view` and `overlay` within it. `Body.hipLine` is the slight curve at her hips.
 
 Demo (`demo/`): an fframes video for the README. `demo/record/record.sh` films the app into `demo/clips` (not committed), then `cargo run --release -- render -o ../docs/demo.mp4`. Use only her built-in moves in it, never the borrowed dances.
+
+Little habits (`Habits.swift`): `Habit` lists them, `shape` sets her pose and face, `Props` draws the phone, can, marble, pen, notebook and desk. Seated ones wait until she is on the chair (`Mascot.next`). Hand positions come from `Habit.arms`, solved so each hand lands on a spot while arms stay out of her body; solve again instead of guessing. The desk's height and distance suit her elbows, so change them together with the solved arms. `Pose.point` keeps the index finger straight.
+
+Pip (`Look.pip`) is an original character designed here. The user's sheet for her looked like an existing anime character, so only the cheeky mood was kept. Do the same for any other sheet that resembles one.

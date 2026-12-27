@@ -48,7 +48,7 @@ struct CustomiseView: View {
     private func toggle(_ title: String, _ key: WritableKeyPath<Style, Bool>) -> some View {
         Toggle(title, isOn: Binding(get: { fitting.style[keyPath: key] }, set: { fitting.style[keyPath: key] = $0 }))
     }
-    private func nature(_ l: Look) -> String { switch l { case .original: "Drowsy"; case .blazer: "Cool"; case .buns: "Cosy"; case .bob: "Lively"; case .ponytail: "Strict" } }
+    private func nature(_ l: Look) -> String { switch l { case .original: "Drowsy"; case .blazer: "Cool"; case .buns: "Cosy"; case .bob: "Lively"; case .ponytail: "Strict"; case .pip: "Cheeky" } }
 
     var body: some View {
         HStack(spacing: 0) {

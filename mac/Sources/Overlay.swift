@@ -88,6 +88,16 @@ final class Overlay: NSView {
         snore = 0
         letter("z", NSColor(srgbRed: 0.62, green: 0.55, blue: 0.85, alpha: 1), at: p, by: CGPoint(x: 24, y: 46), time: 2.4, grow: 1.7)
     }
+    private var puffed = false
+    /// One little cloud for each sigh.
+    func puff(_ on: Bool, at p: CGPoint) {
+        defer { puffed = on }
+        guard on && !puffed else { return }
+        let path = CGMutablePath(); for (x, y, r) in [(0.0, 0.0, 5.0), (-6.0, -2.0, 3.8), (5.5, -2.5, 3.4)] { path.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
+        let cloud = CAShapeLayer(); cloud.path = path; cloud.position = p
+        cloud.fillColor = CGColor(srgbRed: 0.93, green: 0.95, blue: 0.98, alpha: 0.95); cloud.shadowOpacity = 0.35; cloud.shadowRadius = 1.5; cloud.shadowOffset = .zero
+        drift(cloud, by: CGPoint(x: -26, y: 6), time: 1.5, grow: 1.7)
+    }
     /// Notes float up on alternate sides while she dances.
     func music(_ on: Bool, at p: CGPoint, spread: CGFloat, dt: TimeInterval) {
         guard on else { tune = 0; return }

@@ -1,8 +1,8 @@
 import Foundation
 
-/// The five characters from art/character-sheet.webp. They share one skeleton, so every move works for all of them. A `Style` mixes their hair, clothes and nature.
+/// The five characters from art/character-sheet.webp, and Pip, who was designed here. They share one skeleton, so every move works for all of them. A `Style` mixes their hair, clothes and nature.
 enum Look: String, Choice {
-    case original, blazer, buns, bob, ponytail
+    case original, blazer, buns, bob, ponytail, pip
 
     var label: String {
         switch self {
@@ -11,6 +11,7 @@ enum Look: String, Choice {
         case .buns: "Space Buns"
         case .bob: "Choppy Bob"
         case .ponytail: "Side Ponytail"
+        case .pip: "Pip"
         }
     }
 
@@ -42,6 +43,11 @@ enum Look: String, Choice {
             pat: ["Hehe! Again!", "Careful, I'm a bit crumpled."], poke: ["Poke war? Poke war!", "Hehe, missed the bruise."], held: ["WHEEE!", "Throw me! Throw me!"],
             landed: ["Again! Again!", "Nothing broken! Probably."], woken: ["I'm up! What'd I miss?", "Dreamt I was winning."], sulk: ["Okay, truce! Truce!"],
             sit: ["Pit stop!", "Sitting is hard. Hehe."], chair: ["Feet off the floor! Hehe.", "Spinny chair next time!"], yawned: ["Not tired! Nope!", "Hehe, I saw your tonsils too."], danced: ["Encore! Encore!", "Did you see the spin?!"])
+        case .pip: Lines(
+            hello: ["Ta-da! Missed me?", "Aha. Just who I needed."], idle: ["I have a plan. It's mostly snacks.", "Guess what I hid. Go on.", "You look like someone who needs a break.", "I'm not up to anything. Why?"],
+            pat: ["Yes, yes. Well earned.", "Mind the clips!"], poke: ["Ooh, brave.", "I'm writing that down."], held: ["My carriage has arrived!", "Onward! To the snacks!"],
+            landed: ["And she sticks the landing.", "All part of the plan."], woken: ["I was scheming. Eyes closed.", "Who told you I was asleep?"], sulk: ["Fine. No secret for you."],
+            sit: ["Secret meeting. Floor level.", "Come closer. I have an idea."], chair: ["My throne. Obviously.", "The meeting may begin."], yawned: ["Plotting is tiring.", "That was a decoy yawn."], danced: ["Applause goes here.", "Rehearsed it for minutes."])
         case .ponytail: Lines(
             hello: ["You're late.", "Hmph. Finally."], idle: ["Sit up straight.", "Focus. I'm watching.", "That tab isn't work.", "...You're doing fine. Don't make it weird."],
             pat: ["H-hey. My hair.", "...Tch. Fine."], poke: ["Excuse me?", "Do that again. I dare you."], held: ["Put me DOWN.", "This is undignified."],

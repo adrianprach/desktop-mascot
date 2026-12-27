@@ -1,0 +1,205 @@
+import SceneKit
+import simd
+
+/// Small things she does when nobody asks anything of her. Those with a desk or a stretch in them happen on the chair.
+enum Habit: String, CaseIterable {
+    case sigh, tilt, twirl, fiddle, phone, lean, examine, turn, stare, can, shiver, nails
+    case reach, prop, pen, steeple, trace, rest
+    var label: String {
+        switch self {
+        case .sigh: "Sigh"
+        case .tilt: "Tilt Her Head"
+        case .twirl: "Twirl Her Hair"
+        case .fiddle: "Fiddle with Her Bow"
+        case .phone: "Look at Her Phone"
+        case .lean: "Lean In"
+        case .examine: "Examine a Marble"
+        case .turn: "Turn a Marble Over"
+        case .stare: "Zone Out"
+        case .can: "Have a Warm Drink"
+        case .shiver: "Shiver"
+        case .nails: "Check Her Nails"
+        case .reach: "Stretch on the Chair"
+        case .prop: "Rest Her Chin"
+        case .pen: "Tap a Pen"
+        case .steeple: "Press Her Fingertips"
+        case .trace: "Trace the Desk"
+        case .rest: "Slump on the Desk"
+        }
+    }
+    var seated: Bool { [.reach, .prop, .pen, .steeple, .trace, .rest].contains(self) }
+    var desk: Bool { seated && self != .reach }
+    var length: Float {
+        switch self {
+        case .sigh: 4.2
+        case .tilt, .lean: 4.5
+        case .reach: 4
+        case .phone, .rest, .prop: 11
+        case .stare, .can, .pen: 9
+        default: 7
+        }
+    }
+
+    /// One arm: swing, out, elbow, elbow out, then palm, lift, wrist and how closed the hand is.
+    typealias Arm = SIMD8<Float>
+    /// Solved so that each hand lands on its spot. Solve again rather than guess if arm lengths change.
+    static var arms: [String: [Arm]] = [
+        "can": [[0.350, 0.402, 2.312, 1.475, 1.523, 0.270, 0.614, 1.400], [0.354, 0.397, 2.315, 1.508, 1.539, 0.320, 0.645, 1.400]],
+        "examine": [[1.030, 0.404, 1.620, 0.543, 1.342, 0.015, -0.100, 2.000], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
+        "fiddle": [[0.248, 0.431, 0.890, -1.569, -1.330, 1.000, -0.755, 2.200], [0.220, 0.469, 0.757, -1.628, -1.227, 1.000, -0.591, 2.200]],
+        "nails": [[0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000], [0.354, 0.564, 1.833, -0.341, 0.958, 0.507, -0.487, 1.000]],
+        "pen": [[1.141, 0.004, 1.435, -1.070, -1.243, 1.000, -1.000, 1.900], [1.183, 0.216, 0.271, -0.307, -1.524, 0.017, 0.291, 0.600]],
+        "phone": [[0.429, 0.543, 1.097, -0.817, 0.132, 0.625, -0.795, 1.000], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
+        "prop": [[1.395, -0.233, 2.396, 0.818, 0.690, 0.130, 0.263, 1.400], [1.286, 0.008, 0.063, -0.723, -1.700, 0.035, 0.232, 0.600]],
+        "reach": [[-0.043, 2.801, 0.004, 0.661, -0.123, 0.028, 0.333, 0.800], [-0.036, 2.900, 0.000, 0.481, -0.113, 0.020, 0.367, 0.800]],
+        "rest": [[1.014, 2.077, 0.752, 1.793, 1.019, 0.194, 0.131, 0.600], [1.010, 1.981, 2.304, -0.750, -1.556, -0.073, 0.172, 0.600]],
+        "shiver": [[0.640, 0.151, 0.159, -1.663, -1.007, 0.063, 0.075, 1.000], [0.691, 0.117, 0.110, -1.444, -0.998, 0.097, 0.093, 1.000]],
+        "sip": [[0.869, 0.297, 2.206, 0.748, 0.840, -0.114, 0.387, 1.400], [0.870, 0.324, 2.201, 0.692, 0.762, -0.171, 0.332, 1.400]],
+        "steeple": [[1.218, 0.031, 1.358, -0.525, -0.888, 1.000, -0.897, 0.300], [1.268, -0.036, 0.577, -1.273, -1.256, 0.969, 0.414, 0.300]],
+        "trace": [[1.093, 0.137, 0.392, -0.451, -1.623, -0.177, 0.111, 1.400], [1.091, 0.128, 0.355, -0.390, -1.601, -0.094, 0.187, 1.400]],
+        "turn": [[0.332, 0.425, 0.676, -1.402, -1.026, 0.919, 0.080, 2.200], [0.339, 0.402, 0.703, -1.340, -0.787, 0.858, -0.359, 2.200]],
+        "twirl": [[0.339, 0.580, 2.450, 0.057, 0.552, 0.360, 0.058, 2.600], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
+        "wag": [[0.255, 0.471, 2.155, -0.064, -1.069, -0.088, 0.800, 3.600], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
+    ]
+
+    /// Her pose and face `time` seconds into it.
+    func shape(_ t: inout Pose, _ e: inout Expression, time: Float, clock: Float) {
+        func take(_ i: Int, _ name: String, _ other: String? = nil, _ mix: Float = 0) {
+            guard var a = Habit.arms[name]?[i] else { return }
+            if let other, let b = Habit.arms[other]?[i] { a += (b - a) * mix }
+            t.armSwing[i] = a[0]; t.armOut[i] = a[1]; t.elbow[i] = a[2]; t.elbowOut[i] = a[3]; t.palm[i] = a[4]; t.lift[i] = a[5]; t.wrist[i] = a[6]; t.curl[i] = a[7]
+        }
+        func both(_ name: String) { take(0, name); take(1, name) }
+        func during(_ a: Float, _ b: Float, _ soft: Float = 0.5) -> Float { smooth(a, a + soft, time) * (1 - smooth(b, b + soft, time)) }
+        if ![.tilt, .lean].contains(self) { t.headYaw = 0; t.headPitch = 0; t.yaw *= 0.4; e.gaze = .zero }
+        switch self {
+        case .sigh:
+            // A breath in, then everything drops.
+            let full = during(0.1, 1.1), out = smooth(1.2, 1.9, time) * (1 - smooth(3.3, 4.1, time))
+            t.lean += -0.05 * full + 0.15 * out; t.headPitch = -0.10 * full + 0.28 * out; t.armOut += SIMD2(repeating: 0.05 * full); t.armSwing += SIMD2(repeating: 0.16 * out)
+            e.mouth = out > 0.3 && time < 2.7 ? 0.35 : 0; e.lid = out > 0.3 && time < 3 ? 0.8 : 0; e.gaze = SIMD2(0, -0.5)
+        case .tilt:
+            let on = during(0, 3.9, 0.35)
+            t.headRoll = 0.30 * on; t.lean += 0.03 * on; t.roll += 0.02 * on
+        case .twirl:
+            take(0, "twirl"); t.point[0] = 1
+            t.wrist[0] += sin(clock * 4.2) * 0.22; t.lift[0] += cos(clock * 4.2) * 0.20
+            t.headRoll = -0.09; t.headPitch = 0.03; t.yaw = 0.12; e.gaze = SIMD2(0.75, 0.5)
+        case .fiddle:
+            both("fiddle"); let tug = sin(clock * 3.4) * 0.05 * during(0.8, 6)
+            t.elbow += SIMD2(tug, -tug); t.wrist += SIMD2(tug, tug) * 1.6; t.point = SIMD2(repeating: 0.4)
+            t.headPitch = 0.26; e.gaze = SIMD2(0, -1)
+        case .phone:
+            take(0, "phone"); let flick = powf(max(0, sin(clock * 1.7)), 6)
+            t.lift[0] += flick * 0.05; t.headPitch = 0.20 + flick * 0.01; t.headYaw = -0.16; t.headRoll = -0.04; e.gaze = SIMD2(-0.5, -1)
+        case .lean:
+            let on = during(0, 3.8, 0.45)
+            t.armSwing = SIMD2(repeating: -0.433); t.armOut = SIMD2(repeating: -0.020); t.elbow = SIMD2(repeating: -0.090); t.elbowOut = SIMD2(repeating: -0.796)
+            t.wrist = SIMD2(0.55, 0.75); t.curl = SIMD2(repeating: 1.5)
+            t.lean = 0.46 * on; t.headPitch = -0.12 * on; t.headRoll = 0.12 * on; t.yaw += 0.38 * on; t.headYaw -= 0.22 * on; e.wide = 0.25
+        case .examine:
+            take(0, "examine"); t.point[0] = 0.3; t.wrist[0] += sin(clock * 1.6) * 0.10
+            t.lean += 0.08; t.headPitch = 0.02; t.headYaw = -0.20; t.headRoll = -0.08; e.gaze = SIMD2(-0.75, 0.25); e.lid = 0.35
+        case .turn:
+            both("turn"); let s = sin(clock * 2.6) * 0.07
+            t.wrist += SIMD2(s, -s); t.lift += SIMD2(s, s); t.point = SIMD2(repeating: 0.3); t.headPitch = 0.24; e.gaze = SIMD2(0, -1)
+        case .stare:
+            // Nobody home, and then a little start.
+            t.headRoll = 0.02; t.headPitch = 0.02; t.yaw = 0; e.gaze = SIMD2(0, 0.25); e.mouth = time > 2.5 && time < 7.6 ? 0.1 : 0; e.wide = time > 7.6 && time < 8.3 ? 1 : 0
+        case .can:
+            let sip = during(2.4, 4.4, 0.7)
+            take(0, "can", "sip", sip); take(1, "can", "sip", sip)
+            t.headPitch = 0.14 - 0.20 * sip; e.gaze = SIMD2(0, -0.75); e.lid = sip > 0.6 ? 1 : 0; e.happy = time > 5.4 && time < 7.4; e.smile = time > 5.2 ? 0.8 : 0
+        case .shiver:
+            both("shiver"); let shake = during(0.4, 6)
+            t.roll = sin(clock * 41) * 0.007 * shake; t.lean = 0.12; t.headPitch = 0.20; t.headRoll = sin(clock * 37) * 0.012 * shake
+            t.thigh = .zero; t.knee = SIMD2(repeating: 0.06); t.tilt = 0; e.lid = time.truncatingRemainder(dividingBy: 3) < 1.4 ? 1 : 0; e.gaze = SIMD2(0, -0.5)
+        case .nails:
+            take(1, "nails"); t.point[1] = 0.6; t.wrist[1] += sin(clock * 1.5) * 0.12
+            t.headYaw = 0.30; t.headPitch = 0.10; t.headRoll = 0.05; t.lean -= 0.02; e.gaze = SIMD2(0.75, -0.5)
+        case .reach:
+            let up = during(0.1, 3, 0.7)
+            for i in 0..<2 { let was: Arm = [t.armSwing[i], t.armOut[i], t.elbow[i], t.elbowOut[i], t.palm[i], t.lift[i], t.wrist[i], t.curl[i]]; if up > 0.02 { take(i, "reach") }; let a: Arm = [t.armSwing[i], t.armOut[i], t.elbow[i], t.elbowOut[i], t.palm[i], t.lift[i], t.wrist[i], t.curl[i]], b = was + (a - was) * up; t.armSwing[i] = b[0]; t.armOut[i] = b[1]; t.elbow[i] = b[2]; t.elbowOut[i] = b[3]; t.palm[i] = b[4]; t.lift[i] = b[5]; t.wrist[i] = b[6]; t.curl[i] = b[7] }
+            t.lean = -0.08 * up; t.roll = 0; t.twist = 0; t.headRoll = 0.10 * up; t.headPitch = -0.12 * up; e.lid = up > 0.5 ? 1 : 0; e.smile = up > 0.5 ? 0.5 : 0
+        case .prop:
+            both("prop"); t.lean = 0.27; t.headPitch = -0.02; t.headRoll = -0.17; t.headYaw = 0.10; e.gaze = SIMD2(0.75, 0.25)
+        case .pen:
+            both("pen"); let tap = powf(max(0, sin(clock * 5)), 4) * 0.10
+            t.lift[0] += tap; t.lean = 0.24; t.headPitch = 0.08; t.headRoll = 0.04; e.gaze = clock.truncatingRemainder(dividingBy: 5) < 2.5 ? SIMD2(0.25, -1) : SIMD2(0.5, 0.75)
+        case .steeple:
+            both("steeple"); let tap = powf(max(0, sin(clock * 3)), 8) * 0.05
+            t.elbowOut += SIMD2(repeating: tap); t.lean = 0.25; t.headPitch = 0.08; t.point = SIMD2(repeating: 0.8); e.gaze = SIMD2(0, 0.25)
+        case .trace:
+            both("trace"); let a = clock * 2.2
+            t.armSwing[0] += sin(a) * 0.035; t.elbowOut[0] += cos(a) * 0.07; t.point = SIMD2(repeating: 1)
+            t.lean = 0.20; t.headPitch = 0.30; e.gaze = SIMD2(-0.25, -1)
+        case .rest:
+            both("rest"); t.lean = 1.00 + sin(clock * 1.5) * 0.008; t.headPitch = -0.24; t.headRoll = 0.10; e.gaze = SIMD2(0, 0.25); e.lid = clock.truncatingRemainder(dividingBy: 6) < 2.2 ? 1 : 0
+        }
+    }
+}
+
+/// The things she picks up and the little desk. Each is only there while she needs it.
+final class Props {
+    let node = SCNNode()
+    /// Height of the desk, in body heights.
+    static let top: Float = 0.366
+    private let phone = SCNNode(), can = SCNNode(), marble = SCNNode(), pen = SCNNode(), desk = SCNNode(), book = SCNNode()
+    private var here: [Float] = [0, 0, 0, 0, 0, 0]
+    var items: [SCNNode] { [phone, can, marble, pen, desk, book] }
+    var showing: Int { items.filter { !$0.isHidden }.count }
+    init() {
+        func add(_ m: Mesh, _ n: SCNNode, _ width: Float = 0.0014) {
+            for mat in [Body.toon(""), Body.outline("", width: width)] { let g = m.geometry(origin: .zero, outline: mat.cullMode == .front); g.materials = [mat]; n.addChildNode(SCNNode(geometry: g)) }
+            n.isHidden = true; node.addChildNode(n)
+        }
+        var m = Mesh()
+        m.box(.zero, V3(0.0215, 0.0440, 0.0036), rgb(92, 98, 118)); m.box(V3(0, 0, 0.0030), V3(0.0193, 0.0405, 0.0012), rgb(176, 208, 224)); m.box(V3(-0.0115, 0.032, -0.0038), V3(0.0055, 0.0065, 0.0012), rgb(58, 62, 78))
+        add(m, phone)
+        func tin(_ rows: [(Float, Float, V3)]) -> Mesh { skinRings(rows.map { Ring(c: V3(0, $0.0, 0), side: V3(1, 0, 0), out: V3(0, 0, 1), w: $0.1, front: $0.1, back: $0.1, color: $0.2) }, segments: 32) }
+        let metal = rgb(196, 196, 202), amber = rgb(204, 122, 58), cream = rgb(240, 222, 190)
+        add(tin([(-0.0335, 0.016, metal), (-0.032, 0.0195, metal), (-0.029, 0.0205, metal), (-0.0285, 0.0205, amber), (-0.006, 0.0205, amber), (-0.0055, 0.0205, cream), (0.008, 0.0205, cream), (0.0085, 0.0205, amber), (0.027, 0.0205, amber), (0.0275, 0.0205, metal), (0.031, 0.0185, metal), (0.0325, 0.016, metal)]), can)
+        m = ball(.zero, V3(repeating: 0.0105), color: rgb(98, 160, 178)); m.add(ball(V3(-0.003, 0.004, 0.0066), V3(repeating: 0.0036), color: rgb(226, 244, 246))); add(m, marble, 0.0011)
+        add(tin([(-0.036, 0.0006, rgb(60, 56, 64)), (-0.030, 0.0026, rgb(206, 200, 196)), (-0.0295, 0.0030, rgb(64, 84, 124)), (0.030, 0.0030, rgb(64, 84, 124)), (0.0305, 0.0030, rgb(206, 200, 196)), (0.037, 0.0024, rgb(206, 200, 196))]), pen, 0.0010)
+        m = Mesh(); let wood = rgb(186, 146, 106), dark = rgb(104, 100, 108)
+        m.box(V3(0, Props.top - 0.008, 0.196), V3(0.205, 0.008, 0.108), wood); m.box(V3(0, Props.top - 0.030, 0.196), V3(0.185, 0.0145, 0.092), wood * 0.88)
+        for s in [Float(-1), 1] {
+            for z in [Float(0.108), 0.284] { m.box(V3(s * 0.182, (Props.top - 0.05) / 2, z), V3(0.0070, (Props.top - 0.05) / 2, 0.0070), dark) }
+            m.box(V3(s * 0.182, 0.050, 0.196), V3(0.0050, 0.0050, 0.084), dark)
+        }
+        add(m, desk, 0.0019)
+        m = Mesh(); m.box(V3(0.048, Props.top + 0.0025, 0.212), V3(0.062, 0.0025, 0.046), rgb(244, 240, 230)); m.box(V3(0.048, Props.top + 0.0052, 0.212), V3(0.0012, 0.0008, 0.046), rgb(170, 160, 160)); add(m, book, 0.0011)
+    }
+    func place(_ habit: Habit?, body b: Body, time: Float, clock: Float, yaw: Float, dt: Float) {
+        let want: [Bool] = [habit == .phone, habit == .can, habit == .turn || habit == .examine, habit == .pen, habit?.desk ?? false, habit == .pen]
+        for (i, n) in items.enumerated() {
+            here[i] = max(0, min(1, here[i] + (want[i] ? 3 : -5) * dt)); n.isHidden = here[i] <= 0
+            let g = here[i] >= 1 ? 1 : 1 + 2.7 * powf(here[i] - 1, 3) + 1.7 * powf(here[i] - 1, 2); n.simdScale = V3(repeating: max(0.01, g) * b.size)
+        }
+        let q = simd_quatf(angle: yaw, axis: V3(0, 1, 0)); for n in [desk, book] { n.simdOrientation = q; n.simdPosition = .zero }
+        /// A spot in her hand, from the wrist: back of the hand, up the arm, toward the thumb.
+        func spot(_ i: Int, _ p: V3) -> V3 { b.hand[i].simdConvertPosition(V3(p.x * (i == 0 ? -1 : 1), p.y, p.z), to: nil) }
+        if !phone.isHidden {
+            phone.simdPosition = spot(0, V3(-0.0205, -0.086, 0.006))
+            phone.simdOrientation = b.hand[0].simdWorldOrientation * simd_quatf(angle: .pi / 2, axis: V3(0, 1, 0)) * simd_quatf(angle: .pi, axis: V3(0, 0, 1))
+        }
+        if !can.isHidden {
+            let a = spot(0, V3(-0.010, -0.050, 0)), c = spot(1, V3(-0.010, -0.050, 0)), sip = smooth(2.6, 3.2, time) * (1 - smooth(4.4, 5.0, time))
+            can.simdPosition = (a + c) / 2; can.simdOrientation = simd_quatf(angle: q.angle * (q.axis.y < 0 ? -1 : 1), axis: V3(0, 1, 0)) * simd_quatf(angle: -0.75 * sip, axis: V3(1, 0, 0))
+        }
+        if !marble.isHidden {
+            marble.simdPosition = habit == .examine ? spot(0, V3(-0.014, -0.094, 0.014)) : (spot(0, V3(-0.010, -0.090, 0.010)) + spot(1, V3(-0.010, -0.090, 0.010))) / 2
+            marble.simdOrientation = simd_quatf(angle: sin(clock * 1.3) * 0.5, axis: V3(0, 0, 1))
+        }
+        if !pen.isHidden { pen.simdPosition = spot(0, V3(-0.012, -0.088, 0.014)); pen.simdOrientation = b.hand[0].simdWorldOrientation * simd_quatf(angle: .pi, axis: V3(1, 0, 0)) }
+    }
+}
+
+extension Mesh {
+    /// A box from its middle and half sizes, rounded a little so the outline stays closed at the corners.
+    mutating func box(_ c: V3, _ r: V3, _ color: V3, lean: Float = 0) {
+        func corner(_ a: Float) -> Float { powf(powf(abs(cos(a)), 7) + powf(abs(sin(a)), 7), -1 / 7) }
+        let e = min(r.y * 0.5, 0.004), t = min(0.004, min(r.x, r.z) * 0.4), rows: [(Float, Float)] = [(-r.y, t), (-r.y + e * 0.25, t * 0.3), (-r.y + e, 0), (r.y - e, 0), (r.y - e * 0.25, t * 0.3), (r.y, t)]
+        add(skinRings(rows.map { y, less in Ring(c: c + V3(0, y, -lean * y), side: V3(1, 0, 0), out: V3(0, 0, 1), w: max(0.0005, r.x - less), front: max(0.0005, r.z - less), back: max(0.0005, r.z - less), color: color) }, segments: 40) { _, a in corner(a) })
+    }
+}

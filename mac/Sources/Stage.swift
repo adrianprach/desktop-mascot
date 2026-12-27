@@ -5,7 +5,7 @@ final class Stage {
     let scene = SCNScene()
     private(set) var body: Body
     var style: Style { body.style }
-    let camera = SCNNode(), chair = Chair()
+    let camera = SCNNode(), chair = Chair(), props = Props()
     let shadow = SCNNode(geometry: SCNPlane(width: 0.32, height: 0.045))
     init(_ style: Style = Look.original.style) {
         body = Body(style)
@@ -18,7 +18,7 @@ final class Stage {
         let m = shadow.geometry!.firstMaterial!
         m.lightingModel = .constant; m.diffuse.contents = soft; m.writesToDepthBuffer = false
         shadow.simdPosition = V3(0, -0.036, -0.6)
-        scene.rootNode.addChildNode(shadow); scene.rootNode.addChildNode(chair.node)
+        scene.rootNode.addChildNode(shadow); scene.rootNode.addChildNode(chair.node); scene.rootNode.addChildNode(props.node)
         let c = SCNCamera()
         c.usesOrthographicProjection = true
         c.zNear = 0.1; c.zFar = 20

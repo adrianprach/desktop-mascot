@@ -7,7 +7,7 @@ extension Choice { var label: String { rawValue.prefix(1).uppercased() + rawValu
 protocol Swatch: Choice { var dot: V3 { get } }
 
 enum HairColour: String, Swatch {
-    case ash, red, lilac, rose, sand, black, brown, honey, pink, blue, mint, silver
+    case ash, red, lilac, rose, sand, black, brown, honey, pink, blue, mint, silver, apricot
     /// Middle, shade and light.
     var tones: (V3, V3, V3) {
         switch self {
@@ -22,13 +22,14 @@ enum HairColour: String, Swatch {
         case .pink: (rgb(206, 142, 158), rgb(152, 96, 114), rgb(240, 194, 204))
         case .blue: (rgb(92, 116, 152), rgb(62, 78, 110), rgb(150, 176, 208))
         case .mint: (rgb(122, 166, 156), rgb(82, 118, 114), rgb(178, 214, 204))
+        case .apricot: (rgb(204, 128, 92), rgb(148, 82, 62), rgb(240, 180, 142))
         case .silver: (rgb(190, 190, 198), rgb(136, 136, 150), rgb(228, 228, 234))
         }
     }
     var dot: V3 { tones.0 }
 }
 enum EyeShape: String, Choice {
-    case calm, sleepy, bright, sharp, gentle
+    case calm, sleepy, bright, sharp, gentle, sly, dots
     /// How far the lids hang, how much higher the outer corner sits, how much taller the eye is, the size of the iris, and how tired she looks underneath.
     var form: (droop: CGFloat, tilt: CGFloat, tall: CGFloat, iris: CGFloat, tired: CGFloat) {
         switch self {
@@ -36,6 +37,8 @@ enum EyeShape: String, Choice {
         case .sleepy: (0.26, 0, 0, 1, 1)
         case .bright: (0, 0.0010, 0.0062, 1.18, 0.15)
         case .sharp: (0.14, 0.0090, 0.0006, 0.90, 0.45)
+        case .sly: (0.36, 0.0040, 0.0010, 1.02, 0.15)
+        case .dots: (0, 0, 0, 1, 0)
         case .gentle: (0.06, -0.0062, 0.0022, 1.08, 0.30)
         }
     }
@@ -158,7 +161,7 @@ struct Style: Hashable, Codable {
 }
 
 extension Look {
-    /// The five as they come.
+    /// The starting characters as they come.
     var style: Style {
         switch self {
         case .original: Style(hair: Hair(rawValue: rawValue)!, tufts: true, hairColour: .ash, eyes: .calm, eyeColour: .slate, brows: .level, mouth: .flat, top: .sailor, legs: .tights, legColour: .umber, shoes: .loafers, shoeColour: .espresso, nature: self)
@@ -166,6 +169,7 @@ extension Look {
         case .buns: Style(hair: Hair(rawValue: rawValue)!, hairColour: .lilac, eyes: .calm, eyeColour: .plum, brows: .soft, mouth: .small, top: .cardigan, legs: .loose, legColour: .grey, bandage: true, shoes: .canvas, shoeColour: .plum, height: .short, nature: self)
         case .bob: Style(hair: Hair(rawValue: rawValue)!, hairColour: .rose, eyes: .sleepy, eyeColour: .dusk, brows: .raised, mouth: .grin, plaster: true, top: .scarf, wornHem: true, legs: .short, legColour: .charcoal, shoes: .loafers, shoeColour: .tan, height: .short, nature: self)
         case .ponytail: Style(hair: Hair(rawValue: rawValue)!, hairColour: .sand, eyes: .sleepy, eyeColour: .moss, brows: .stern, mouth: .frown, top: .vest, legs: .loose, legColour: .cream, shoes: .loafers, shoeColour: .brown, nature: self)
+        case .pip: Style(hair: .curls, fringe: .side, hairColour: .apricot, eyes: .sly, eyeColour: .green, brows: .raised, mouth: .smirk, top: .bomber, topColour: .green, skirtColour: .navy, bottomPattern: .plaid, legs: .short, legColour: .cream, shoes: .canvas, shoeColour: .red, headwear: .clip, extraColour: .red, height: .short, nature: self)
         }
     }
 }
@@ -186,7 +190,7 @@ extension Style {
     }
 }
 
-/// A look with a name. The five are always there; the rest are the user's own.
+/// A look with a name. The starting ones are always there; the rest are the user's own.
 struct Preset: Codable, Hashable { var name: String, style: Style }
 
 /// Saved looks, kept in the app's settings.
@@ -194,7 +198,7 @@ final class Closet {
     private let store: UserDefaults
     private(set) var saved: [Preset] = []
     static let starters = Look.allCases.map { Preset(name: $0.label, style: $0.style) } + outfits
-    /// Outfits after the clothing sheet, each on one of the five.
+    /// Outfits after the clothing sheet, each on one of the characters.
     private static let outfits: [Preset] = {
         func make(_ name: String, _ look: Look, _ change: (inout Style) -> Void) -> Preset { var s = look.style; s.wornHem = false; s.bandage = false; change(&s); return Preset(name: name, style: s) }
         return [

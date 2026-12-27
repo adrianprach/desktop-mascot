@@ -59,7 +59,12 @@ enum Face {
                 let d = CGFloat(i) * 0.0016
                 brush(at(-0.013 + d * 1.2, low + 0.0010 - d), at(0.002, low - 0.0056 - d), at(0.020 - d * 1.4, low + 0.0004 - d), 0.0006, color(84, 58, 54, 0.55 * form.tired))
             }
-            if shut < 0.95 {
+            if style.eyes == .dots && shut < 0.95 {
+                // Plain little ovals with one light in each.
+                let tall = 0.0150 * (1 - shut * 0.8) + e.wide * 0.003, at = P(cx - side * 0.004 + CGFloat(e.gaze.x) * 0.004, 0.8470 + CGFloat(e.gaze.y) * 0.003)
+                g.setFillColor(ink); g.fillEllipse(in: CGRect(x: at.x - 0.0062, y: at.y - tall, width: 0.0124, height: tall * 2))
+                g.setFillColor(color(255, 252, 250, 0.9)); g.fillEllipse(in: CGRect(x: at.x - 0.0034, y: at.y + tall * 0.30, width: 0.0036, height: tall * 0.36))
+            } else if shut < 0.95 {
                 let lid = top - (top - low - 0.002) * shut, arch: CGFloat = 0.0118 * (1 - shut)
                 let inner = at(-0.0200, lid - 0.0012), slant = form.tilt * (1 - shut), outer = at(0.0260, lid - 0.0012 - 0.0060 * (1 - shut) + slant), peak = at(0.000, lid + arch)
                 let eye = CGMutablePath()

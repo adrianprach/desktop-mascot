@@ -68,7 +68,7 @@ final class Floater {
     /// Frames a second she needs now. SceneKit draws at the screen's full speed when asked for 60 on a faster screen,
     /// so ask for an even share of the screen's own rate instead: 48 on a 144 Hz screen, 40 on 120 Hz.
     var rate: Int {
-        if [.idle, .sulk, .sleep, .sit, .chair, .think, .hips, .behind, .own].contains(mascot.mode) { return 30 }
+        if [.idle, .sulk, .sleep, .sit, .chair, .think, .hips, .behind, .own, .habit].contains(mascot.mode) { return 30 }
         let full = panel.screen?.maximumFramesPerSecond ?? 60
         return full > 60 ? full / Int((Double(full) / 50).rounded(.up)) : 60
     }
@@ -97,6 +97,7 @@ final class Floater {
         overlay.place(head: headTop, visible: (area.minX - origin.x)...(area.maxX - origin.x))
         overlay.music(mascot.mode == .dance || mascot.mode == .routine, at: headTop, spread: mascot.height * 0.26, dt: Double(dt))
         overlay.snoring(mascot.mode == .sleep, at: CGPoint(x: headTop.x + mascot.height * 0.12, y: headTop.y - 6), dt: Double(dt))
+        overlay.puff(mascot.sighing, at: CGPoint(x: headTop.x - mascot.height * 0.11, y: headTop.y - mascot.height * 0.17))
         if view.preferredFramesPerSecond != rate { view.preferredFramesPerSecond = rate }
     }
 }
