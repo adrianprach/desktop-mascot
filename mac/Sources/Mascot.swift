@@ -499,7 +499,7 @@ final class Mascot {
         seat = max(0, min(1, seat + (down ? 1.15 : -hurry) * dt))
 
         // Swinging from the pointer, like a pendulum hung at the head.
-        let vx = dt > 0 ? Float(feet.x - lastFeet.x) / h / dt : 0, vy = dt > 0 ? Float(feet.y - lastFeet.y) / h / dt : 0
+        let vx = dt > 0 ? Float(feet.x - lastFeet.x) / h / dt : 0
         let pull = mode == .held ? max(-0.42, min(0.42, -vx * 0.12)) : 0
         swingSpeed += ((pull - swing) * 70 - swingSpeed * 7) * dt
         swing += swingSpeed * dt

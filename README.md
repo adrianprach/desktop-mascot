@@ -1,8 +1,8 @@
-# Desktop Mascot
+# openwaifu
 
 A little 3D anime companion who lives on your Mac desktop. She walks along the bottom of the screen, sits down, dances, dozes off, and reacts when you pat her or pick her up.
 
-![Desktop Mascot demo: she walks in, shows her moves, tries on outfits, and is joined by four more characters](docs/demo.gif)
+![openwaifu demo: she walks in, shows her moves, tries on outfits, and is joined by four more characters](docs/demo.gif)
 
 [Watch it in full quality](docs/demo.mp4)
 
@@ -19,13 +19,21 @@ A little 3D anime companion who lives on your Mac desktop. She walks along the b
 You need macOS 14 or later and Apple's command line tools (`xcode-select --install`).
 
 ```bash
-git clone https://github.com/adrianprach/desktop-mascot.git
-cd desktop-mascot
+git clone https://github.com/adrianprach/openwaifu.git
+cd openwaifu
 ./mac/build.sh
-open "mac/Desktop Mascot.app"
+open "mac/openwaifu.app"
 ```
 
 The build also runs the checks, so it takes a little while. Right-click her, or use the menu bar icon, for the menu.
+
+### Update
+
+```bash
+./mac/update.sh
+```
+
+This gets the latest version, rebuilds the app and opens it again. Your saved looks and settings stay as they are. If you downloaded it before the update script existed, run `git pull` once first.
 
 ## How it is made
 

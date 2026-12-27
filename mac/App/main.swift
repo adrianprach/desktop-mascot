@@ -17,7 +17,7 @@ final class App: NSObject, NSApplicationDelegate {
         floater.mascot.borrow = { short in Dance.here.filter { !(short && $0.long) }.randomElement()?.load() }
         floater.view.makeMenu = { [unowned self] in menu() }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        status.button?.image = NSImage(systemSymbolName: "figure.wave", accessibilityDescription: "Desktop Mascot")
+        status.button?.image = NSImage(systemSymbolName: "figure.wave", accessibilityDescription: "openwaifu")
         status.menu = NSMenu(); status.menu!.delegate = self
         callOver()
         floater.tick(0.016)
@@ -70,7 +70,7 @@ final class App: NSObject, NSApplicationDelegate {
         m.addItem(.separator())
         for (i, s) in sizes.enumerated() { item(s.0, #selector(setSize), tag: i, on: floater.mascot.height == s.1) }
         m.addItem(.separator())
-        let quit = m.addItem(withTitle: "Quit Desktop Mascot", action: #selector(NSApplication.terminate), keyEquivalent: ""); quit.target = NSApp
+        let quit = m.addItem(withTitle: "Quit openwaifu", action: #selector(NSApplication.terminate), keyEquivalent: ""); quit.target = NSApp
     }
     @objc private func callOver() {
         let p = NSEvent.mouseLocation, area = Floater.screenArea(p)
