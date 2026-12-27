@@ -7,7 +7,7 @@ extension Choice { var label: String { rawValue.prefix(1).uppercased() + rawValu
 protocol Swatch: Choice { var dot: V3 { get } }
 
 enum HairColour: String, Swatch {
-    case ash, red, lilac, rose, sand, black, brown, honey, pink, blue, mint, silver, apricot
+    case ash, red, lilac, rose, sand, black, brown, honey, pink, blue, mint, silver, apricot, gold
     /// Middle, shade and light.
     var tones: (V3, V3, V3) {
         switch self {
@@ -23,6 +23,7 @@ enum HairColour: String, Swatch {
         case .blue: (rgb(92, 116, 152), rgb(62, 78, 110), rgb(150, 176, 208))
         case .mint: (rgb(122, 166, 156), rgb(82, 118, 114), rgb(178, 214, 204))
         case .apricot: (rgb(204, 128, 92), rgb(148, 82, 62), rgb(240, 180, 142))
+        case .gold: (rgb(222, 188, 104), rgb(172, 130, 70), rgb(250, 228, 160))
         case .silver: (rgb(190, 190, 198), rgb(136, 136, 150), rgb(228, 228, 234))
         }
     }
@@ -202,6 +203,8 @@ final class Closet {
     private static let outfits: [Preset] = {
         func make(_ name: String, _ look: Look, _ change: (inout Style) -> Void) -> Preset { var s = look.style; s.wornHem = false; s.bandage = false; change(&s); return Preset(name: name, style: s) }
         return [
+            // The user's own request: blonde and smug, with hair and clothes designed here.
+            make("Mira", .pip) { $0.hair = .lob; $0.fringe = .side; $0.tied = .sideBraid; $0.hairColour = .gold; $0.eyeColour = .violet; $0.top = .hoodie; $0.topColour = .lilac; $0.skirtColour = .charcoal; $0.bottomPattern = .plain; $0.legs = .tights; $0.legColour = .charcoal; $0.shoes = .boots; $0.shoeColour = .plum; $0.headwear = .beret; $0.extraColour = .wine; $0.height = .medium },
             make("Lazy Sunday", .bob) { $0.top = .hoodie; $0.topColour = .sky; $0.bottom = .trousers; $0.skirtColour = .grey; $0.shoes = .canvas },
             make("Winter Walk", .original) { $0.top = .duffle; $0.topColour = .original; $0.scarf = true; $0.headwear = .beanie; $0.extraColour = .wine; $0.shoes = .boots },
             make("Rainy Trench", .blazer) { $0.top = .trench; $0.topColour = .original; $0.bottom = .trousers; $0.skirtColour = .charcoal; $0.headwear = .beret; $0.extraColour = .wine },

@@ -326,8 +326,10 @@ extension Body {
                 crease((0...6).map { let e = mix(0.42, 1.50, Float($0) / 6), s = cos(e); return V3(sin(a) * (0.109 + 0.0248) * s, c.y + (skullHeight + 0.0248) * sin(e), c.z + cos(a) * ((cos(a) > 0 ? skullFront : skullBack) + 0.0248) * s) }, 0.0011, dark, to: head) { $0 - c }
             }
         case .beret:
-            var m = ball(.zero, V3(0.140, 0.036, 0.136), color: color); let lean = simd_quatf(angle: -0.20, axis: V3(0, 0, 1)) * simd_quatf(angle: -0.10, axis: V3(1, 0, 0))
-            m.points = m.points.map { lean.act($0) + V3(0.012, 0.990, c.z) }
+            // The crown under the puff, so no hair shows between it and the band.
+            attach(dome(0.960, 0.015, color * 0.88), to: head, plain, line)
+            var m = ball(.zero, V3(0.138, 0.038, 0.134), color: color); let lean = simd_quatf(angle: -0.20, axis: V3(0, 0, 1)) * simd_quatf(angle: -0.10, axis: V3(1, 0, 0))
+            m.points = m.points.map { lean.act($0) + V3(0.010, 0.988, c.z) }
             attach(m, to: head, plain, line); attach(ring(0.962, 0.014, (0.0070, 0.0050), color * 0.80), to: head, plain, line)
             attach(strand([V3(0.018, 1.022, c.z), V3(0.022, 1.040, c.z)], [(0.0034, 0.0034), (0.0024, 0.0024)], color: dark, steps: 6, segments: 10) { _ in V3(0, 0, 1) }, to: head, plain, line)
         case .witch:

@@ -55,4 +55,4 @@ Demo (`demo/`): an fframes video for the README. `demo/record/record.sh` films t
 
 Little habits (`Habits.swift`): `Habit` lists them, `shape` sets her pose and face, `Props` draws the phone, can, marble, pen, notebook and desk. Seated ones wait until she is on the chair (`Mascot.next`). Hand positions come from `Habit.arms`, solved so each hand lands on a spot while arms stay out of her body; solve again instead of guessing. The desk's height and distance suit her elbows, so change them together with the solved arms. `Pose.point` keeps the index finger straight.
 
-Pip (`Look.pip`) is an original character designed here. The user's sheet for her looked like an existing anime character, so only the cheeky mood was kept. Do the same for any other sheet that resembles one.
+Pip (`Look.pip`) is an original character designed here. The user's sheet for her looked like an existing anime character, so only the cheeky mood was kept. Do the same for any other sheet that resembles one. Mira is a preset in `Closet` the user asked for by name: blonde and smug, with hair and clothes designed here.

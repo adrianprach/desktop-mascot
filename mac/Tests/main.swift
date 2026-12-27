@@ -192,6 +192,7 @@ let old = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(mix)) as!
 need((try? JSONDecoder().decode(Style.self, from: JSONSerialization.data(withJSONObject: old.filter { !["headwear", "bottom", "topPattern"].contains($0.key) })))?.top == .duffle, "opens presets saved before newer parts existed")
 closet.remove("Mine")
 need(Set(Closet.starters.map { $0.name.lowercased() }).count == Closet.starters.count, "ready-made outfits have names of their own")
+let mira = Closet.starters.first { $0.name == "Mira" }!.style; m.wear(mira); run(0.5); need(f.stage.style == mira && mira.nature == .pip && mira.hairColour == .gold, "Mira is ready to pick"); snap("Mira"); m.wear(look.style); run(0.5)
 // Every cut, tie and fringe builds, bare-headed and under a hat.
 let shareOfHair = Look.allCases.firstIndex(of: look)!
 for (i, tie) in Tied.allCases.enumerated() where i % Look.allCases.count == shareOfHair {

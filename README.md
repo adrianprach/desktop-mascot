@@ -12,7 +12,7 @@ A little 3D anime companion who lives on your Mac desktop. She walks along the b
 - **React to you.** Stroke her head, poke her, or drag her somewhere else and let go.
 - **Keep herself busy.** She waves, stretches, spins, thinks, yawns, kneels, dances, and brings out a chair to sit on. Between those come 18 little habits, like twirling her hair, checking her phone, warming her hands on a can, or daydreaming at a desk.
 - **Change her look.** Mix 17 haircuts, 7 fringe settings and 18 tie settings with 15 tops, patterns, hats, glasses, scarves, shoes and colours.
-- **Save your favourites.** There are 15 ready-made looks, or press Surprise Me and save the result as a preset.
+- **Save your favourites.** There are 16 ready-made looks, or press Surprise Me and save the result as a preset.
 
 ## Try it
 
