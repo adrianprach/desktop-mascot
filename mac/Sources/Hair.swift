@@ -4,14 +4,14 @@ import simd
 extension Body {
     static let skull = V3(0, 0.875, -0.008)
     /// Depth and height of the hair on top of the head. The sheet's hair stands further off the forehead and sits flatter behind.
-    var skullFront: Float { look == .original ? 0.108 : 0.119 }
-    var skullBack: Float { look == .original ? 0.121 : 0.108 }
-    var skullHeight: Float { look == .original ? 0.122 : 0.130 }
+    var skullFront: Float { style.hair == .original ? 0.108 : 0.119 }
+    var skullBack: Float { style.hair == .original ? 0.121 : 0.108 }
+    var skullHeight: Float { style.hair == .original ? 0.122 : 0.130 }
     var hairOut: (V3) -> V3 { { p in V3(p.x, max(0, p.y - 0.90) * 1.2, p.z + 0.008) } }
 
     func buildHair() {
         buildCap()
-        switch look {
+        switch style.hair {
         case .original: longMessy()
         case .blazer: shag()
         case .buns: spaceBuns()
@@ -27,7 +27,7 @@ extension Body {
         let c = Body.skull, front = skullFront
         // Skull cap, open at the face.
         var rings: [Ring] = []
-        let tied = look == .buns || look == .ponytail, neat = look != .original, count = neat ? 120 : 40   // combed close to the head at the back
+        let tied = style.hair == .buns || style.hair == .ponytail, neat = style.hair != .original, count = neat ? 120 : 40   // combed close to the head at the back
         for i in 0...count {
             let a = Float(i) / Float(count) * .pi, s = max(0.004, sin(a))
             rings.append(Ring(c: c + V3(0, -cos(a) * skullHeight, 0), side: V3(1, 0, 0), out: V3(0, 0, 1), w: 0.109 * s, front: front * s, back: skullBack * s, color: tint.hair))
@@ -55,7 +55,7 @@ extension Body {
                 cap.colors[i] += (tint.hairDark - cap.colors[i]) * 0.42 * smooth(0.870, 0.852, p.y)
             }
         }
-        if look == .ponytail { for i in cap.points.indices { cap.colors[i] += (rgb(92, 82, 72) - cap.colors[i]) * smooth(0.972, 0.994, cap.points[i].y + abs(cap.points[i].x) * -0.10) * 0.8 } }   // grown-out roots
+        if style.hair == .ponytail { for i in cap.points.indices { cap.colors[i] += (rgb(92, 82, 72) - cap.colors[i]) * smooth(0.972, 0.994, cap.points[i].y + abs(cap.points[i].x) * -0.10) * 0.8 } }   // grown-out roots
         // The crown narrows into the side hair without a step.
         cap.points = cap.points.map { V3($0.x * (1 - 0.17 * smooth(0.96, 0.87, $0.y)), $0.y, $0.z) }
         coat.append(cap)
@@ -65,12 +65,14 @@ extension Body {
     private func narrow(_ y: Float) -> Float { 1 - 0.17 * smooth(0.96, 0.87, y) }
     /// Which spring in Swing.hair moves a lock, from where its tip hangs.
     private func group(_ tip: V3) -> Int {
-        if look == .ponytail && tip.x > 0.10 && tip.z < -0.06 { return 7 }
+        if style.hair == .ponytail && tip.x > 0.10 && tip.z < -0.06 { return 7 }
         if tip.y > 0.83 && tip.z > 0.03 { return 1 }
         if tip.z > -0.01 { return tip.x < 0 ? 2 : 3 }
         return abs(tip.x) < 0.045 ? 5 : tip.x < 0 ? 4 : 6
     }
     func lock(_ path: [V3], _ sizes: [(Float, Float)], dark: Float = 0) {
+        // Loose ends on top go under a hat.
+        if [.beanie, .cap, .beret, .witch].contains(style.headwear) && path.last!.y > 0.955 { return }
         let base = tint.hair + (tint.hairDark - tint.hair) * dark
         // Longer hair falls closer to the body.
         let path = path.map { V3($0.x * (1 - 0.17 * smooth(0.96, 0.87, $0.y)), $0.y, $0.z) }
@@ -146,10 +148,10 @@ extension Body {
             (-14.5, 943.5, 12, 4, 1.4), (-10.5, 944.5, 6, 2, 1.0), (-3.5, 941.5, 9, 4, 1.2), (25.5, 944.5, 8, 3, 1.4), (45, 947.5, 3, 0, 0.9),
             (50, 951, 9, 3, 1.1), (52.5, 951.5, 14, 4, 1.6), (56, 948.5, 10, 4, 1.4), (66, 953, 8, 3, 1.2), (69.5, 952, 13, 4, 1.5), (73, 948, 9, 4, 1.2),
             (-70, 833, 10, 0, 1.1), (-67.5, 829, 14, 0, 1.3), (-65, 826, 8, 0, 1.0), (63, 840, 9, 0, 1.0), (65.5, 836, 14, 0, 1.3), (68, 831, 9, 0, 1.0)] as [(Float, Float, Float, Float, Float)] {
-            if abs(x) > 60 && (y > 900 || look != .original) { continue }   // those would smear round the side
+            if abs(x) > 60 && (y > 900 || style.hair != .original) { continue }   // those would smear round the side
             stroke([(x - lean / 2, y + long / 2), (x, y), (x + lean / 2, y - long / 2)], w / 850, light)
         }
-        if look == .original { return }
+        if style.hair == .original { return }
         for view in [View.right, .left] {
             for (x, y, long) in [(Float(4), Float(940), Float(10)), (-2, 938, 15), (-8, 941, 9), (-52, 938, 12), (-58, 936, 16), (-64, 933, 9)] { mark([(x + 1, y + long / 2), (x, y), (x - 3, y - long / 2)], 0.0015, light, from: view) }
         }

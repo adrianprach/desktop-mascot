@@ -38,8 +38,9 @@ final class Floater {
     }
     private static func distance(_ r: CGRect, _ p: CGPoint) -> CGFloat { hypot(max(r.minX - p.x, 0, p.x - r.maxX), max(r.minY - p.y, 0, p.y - r.maxY)) }
 
-    init(height: CGFloat, look: Look = .original) {
-        stage = Stage(look)
+    convenience init(height: CGFloat, look: Look) { self.init(height: height, style: look.style) }
+    init(height: CGFloat, style: Style = Look.original.style) {
+        stage = Stage(style)
         mascot = Mascot(stage: stage)
         panel = FreePanel(contentRect: CGRect(x: 0, y: 0, width: 10, height: 10), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         view = TouchView(frame: .zero, options: [SCNView.Option.preferLowPowerDevice.rawValue: true])
@@ -62,12 +63,12 @@ final class Floater {
         resize(height)
     }
     private var floorGap: CGFloat { mascot.height * 0.08 }
-    private var headTop: CGPoint { CGPoint(x: panel.frame.width / 2, y: floorGap + mascot.height * (0.95 - mascot.sunk)) }
+    private var headTop: CGPoint { CGPoint(x: panel.frame.width / 2, y: floorGap + mascot.height * ((0.95 + stage.style.headwear.tall) * CGFloat(stage.style.height.scale) - mascot.sunk)) }
 
     /// Frames a second she needs now. SceneKit draws at the screen's full speed when asked for 60 on a faster screen,
     /// so ask for an even share of the screen's own rate instead: 48 on a 144 Hz screen, 40 on 120 Hz.
     var rate: Int {
-        if [.idle, .sulk, .sleep, .sit, .chair, .think, .hips, .behind].contains(mascot.mode) { return 30 }
+        if [.idle, .sulk, .sleep, .sit, .chair, .think, .hips, .behind, .own].contains(mascot.mode) { return 30 }
         let full = panel.screen?.maximumFramesPerSecond ?? 60
         return full > 60 ? full / Int((Double(full) / 50).rounded(.up)) : 60
     }

@@ -4,12 +4,11 @@ import SceneKit
 final class Stage {
     let scene = SCNScene()
     private(set) var body: Body
-    var look: Look { body.look }
-    private var wardrobe: [Look: Body] = [:]
+    var style: Style { body.style }
     let camera = SCNNode(), chair = Chair()
     let shadow = SCNNode(geometry: SCNPlane(width: 0.32, height: 0.045))
-    init(_ look: Look = .original) {
-        body = Body(look); wardrobe[look] = body
+    init(_ style: Style = Look.original.style) {
+        body = Body(style)
         scene.background.contents = NSColor.clear
         scene.rootNode.addChildNode(body.root)
         let soft = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { _ in
@@ -27,11 +26,12 @@ final class Stage {
         scene.rootNode.addChildNode(camera)
         frame(below: 0.08, height: 1.2)
     }
-    /// Swap in another character. Built once each, then kept.
-    func wear(_ look: Look) {
-        guard look != body.look else { return }
-        let next = wardrobe[look] ?? Body(look)
-        wardrobe[look] = next
+    func wear(_ look: Look) { wear(look.style) }
+    /// Change her looks. Building takes about 0.2 s and a build holds some 100 MB, so only the one she wears is kept.
+    func wear(_ style: Style) {
+        guard style != body.style else { return }
+        if style.build == body.style.build { body.restyle(style); return }
+        let next = Body(style)
         body.root.removeFromParentNode()
         body = next
         scene.rootNode.addChildNode(next.root)

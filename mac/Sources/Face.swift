@@ -14,13 +14,13 @@ struct Expression: Hashable {
 enum Face {
     /// The picture covers this patch of the head: x from -0.1 to 0.1, y from 0.75 to 0.95.
     static let size = 768
-    static func draw(_ e: Expression, _ style: Look.FaceStyle = .init()) -> CGImage {
+    static func draw(_ e: Expression, _ style: Style = Look.original.style) -> CGImage {
         let g = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         g.scaleBy(x: CGFloat(size) / 0.2, y: CGFloat(size) / 0.2)
         g.translateBy(x: 0.1, y: -0.75)
         func color(_ r: CGFloat, _ gr: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(srgbRed: r / 255, green: gr / 255, blue: b / 255, alpha: a) }
         func tone(_ c: SIMD3<Double>, _ a: CGFloat = 1) -> CGColor { color(c.x, c.y, c.z, a) }
-        let ink = color(38, 28, 28)
+        let ink = color(38, 28, 28), form = style.eyes.form, (iris, rim) = style.eyeColour.tones, lifted = style.brows.lift
         g.setFillColor(color(236, 220, 208)); g.fill(CGRect(x: -0.1, y: 0.75, width: 0.2, height: 0.2))
         // Shade cast by the fringe.
         let cast = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: [color(196, 160, 154, 0.55), color(196, 160, 154, 0)] as CFArray, locations: [0, 1])!
@@ -48,46 +48,46 @@ enum Face {
             let cx = side * 0.0425, low: CGFloat = 0.8362
             /// `o` runs outward from the middle of the eye.
             func at(_ o: CGFloat, _ y: CGFloat) -> CGPoint { P(cx + side * o, y) }
-            let top = 0.8600 + e.wide * 0.005
-            let shut = e.happy ? 1 : max(e.lid, style.droop * (1 - min(1, e.wide)))
+            let top = 0.8600 + form.tall + e.wide * 0.005
+            let shut = e.happy ? 1 : max(e.lid, form.droop * (1 - min(1, e.wide)))
             // Tired shadow: a soft smudge with a few fine lines in it.
             for i in 0..<9 {
                 let k = CGFloat(i) / 8
-                line(at(-0.011 - 0.003 * k, low + 0.0000), at(0.002, low - 0.0065), at(0.018 + 0.002 * k, low - 0.0005), 0.0012 + 0.0062 * k, color(118, 84, 76, 0.10))
+                line(at(-0.011 - 0.003 * k, low + 0.0000), at(0.002, low - 0.0065), at(0.018 + 0.002 * k, low - 0.0005), 0.0012 + 0.0062 * k, color(118, 84, 76, 0.10 * form.tired))
             }
             for i in 0..<4 {
                 let d = CGFloat(i) * 0.0016
-                brush(at(-0.013 + d * 1.2, low + 0.0010 - d), at(0.002, low - 0.0056 - d), at(0.020 - d * 1.4, low + 0.0004 - d), 0.0006, color(84, 58, 54, 0.55))
+                brush(at(-0.013 + d * 1.2, low + 0.0010 - d), at(0.002, low - 0.0056 - d), at(0.020 - d * 1.4, low + 0.0004 - d), 0.0006, color(84, 58, 54, 0.55 * form.tired))
             }
             if shut < 0.95 {
                 let lid = top - (top - low - 0.002) * shut, arch: CGFloat = 0.0118 * (1 - shut)
-                let inner = at(-0.0200, lid - 0.0012), outer = at(0.0260, lid - 0.0012 - 0.0060 * (1 - shut)), peak = at(0.000, lid + arch)
+                let inner = at(-0.0200, lid - 0.0012), slant = form.tilt * (1 - shut), outer = at(0.0260, lid - 0.0012 - 0.0060 * (1 - shut) + slant), peak = at(0.000, lid + arch)
                 let eye = CGMutablePath()
                 eye.move(to: inner); eye.addQuadCurve(to: outer, control: peak)
-                eye.addCurve(to: inner, control1: at(0.021, low - 0.0050), control2: at(-0.014, low - 0.0050))
+                eye.addCurve(to: inner, control1: at(0.021, low - 0.0050 + slant * 0.45), control2: at(-0.014, low - 0.0050))
                 g.saveGState()
                 g.addPath(eye); g.clip()
                 g.setFillColor(color(250, 246, 243)); g.fill(CGRect(x: cx - 0.03, y: 0.8, width: 0.06, height: 0.08))
                 let ix = cx - side * 0.0012 + CGFloat(e.gaze.x) * 0.0052, iy = 0.8508 + CGFloat(e.gaze.y) * 0.003 + e.wide * 0.002
-                let iris = CGRect(x: ix - 0.0138, y: iy - 0.0128, width: 0.0276, height: 0.034)
-                g.setFillColor(tone(style.rim)); g.addPath(CGPath(roundedRect: iris, cornerWidth: 0.0137, cornerHeight: 0.0165, transform: nil)); g.fillPath()
+                let ball = CGRect(x: ix - 0.0138 * form.iris, y: iy - 0.0128 * form.iris, width: 0.0276 * form.iris, height: 0.034 * form.iris)
+                g.setFillColor(tone(rim)); g.addPath(CGPath(roundedRect: ball, cornerWidth: 0.0137 * form.iris, cornerHeight: 0.0165 * form.iris, transform: nil)); g.fillPath()
                 // Blue-grey, darker toward the lid.
                 g.saveGState()
-                g.addPath(CGPath(roundedRect: iris.insetBy(dx: 0.0024, dy: 0.0024), cornerWidth: 0.0113, cornerHeight: 0.0141, transform: nil)); g.clip()
-                let shades = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: style.iris.map { tone($0) } as CFArray, locations: [0, 0.5, 1])!
-                g.drawLinearGradient(shades, start: P(ix, iris.minY), end: P(ix, lid + 0.002), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-                g.setFillColor(tone(style.iris[2] - 4, 0.4)); g.fillEllipse(in: CGRect(x: ix - 0.006, y: iy - 0.004, width: 0.012, height: 0.014))
+                g.addPath(CGPath(roundedRect: ball.insetBy(dx: 0.0024, dy: 0.0024), cornerWidth: 0.0137 * form.iris - 0.0024, cornerHeight: 0.0165 * form.iris - 0.0024, transform: nil)); g.clip()
+                let shades = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: iris.map { tone($0) } as CFArray, locations: [0, 0.5, 1])!
+                g.drawLinearGradient(shades, start: P(ix, ball.minY), end: P(ix, lid + 0.002), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+                g.setFillColor(tone(iris[2] - 4, 0.4)); g.fillEllipse(in: CGRect(x: ix - 0.006, y: iy - 0.004, width: 0.012, height: 0.014))
                 g.restoreGState()
                 // A soft glow low in the iris and one small catchlight, dim enough to stay sleepy.
-                g.setFillColor(tone(style.iris[0] + 46, 0.45)); g.fillEllipse(in: CGRect(x: ix - 0.0066, y: iris.minY + 0.0032, width: 0.0132, height: 0.0062))
+                g.setFillColor(tone(iris[0] + 46, 0.45)); g.fillEllipse(in: CGRect(x: ix - 0.0066, y: ball.minY + 0.0032, width: 0.0132, height: 0.0062))
                 g.setFillColor(color(255, 252, 250, 0.82)); g.fillEllipse(in: CGRect(x: ix - 0.0078, y: min(iy + 0.0052, lid + arch * 0.4 - 0.0062), width: 0.0040, height: 0.0050))
                 // The lid's shadow follows its curve.
-                line(at(-0.0200, lid - 0.0035), at(0.000, lid + arch - 0.0030), at(0.0260, lid - 0.0095), 0.0050, color(60, 48, 58, 0.26))
+                line(at(-0.0200, lid - 0.0035), at(0.000, lid + arch - 0.0030), at(0.0260, lid - 0.0095 + slant), 0.0050, color(60, 48, 58, 0.26))
                 g.restoreGState()
                 brush(inner, peak, outer, 0.0064, ink)
-                brush(at(0.004, lid + arch * 0.46), at(0.017, lid + arch * 0.42), at(0.0285, lid - 0.0070 * (1 - shut)), 0.0046, ink)
+                brush(at(0.004, lid + arch * 0.46), at(0.017, lid + arch * 0.42), at(0.0285, lid - 0.0070 * (1 - shut) + slant * 1.25), 0.0046, ink)
                 brush(at(-0.0215, lid + 0.0012), at(-0.017, lid + 0.0020), at(-0.012, lid + 0.0030), 0.0010, ink)
-                brush(at(0.0245, lid - 0.0030 * (1 - shut)), at(0.0265, lid - 0.0090 * (1 - shut)), at(0.0255, lid - 0.0150 * (1 - shut)), 0.0006, color(70, 50, 48))
+                brush(at(0.0245, lid - 0.0030 * (1 - shut) + slant), at(0.0265, lid - 0.0090 * (1 - shut) + slant), at(0.0255, lid - 0.0150 * (1 - shut) + slant * 0.5), 0.0006, color(70, 50, 48))
                 brush(at(0.008, low + 0.0010), at(0.015, low + 0.0014), at(0.021, low + 0.0055), 0.0004, color(80, 60, 58, 0.7))
                 brush(at(-0.008, top + 0.0108), at(0.004, top + 0.0136), at(0.016, top + 0.0108), 0.0006, color(140, 108, 100, 0.8))
             } else if e.happy {
@@ -97,7 +97,7 @@ enum Face {
             }
             // Level brows, easing down at the outer end.
             let lift = 0.8895 + e.wide * 0.004
-            brush(at(-0.018, lift + 0.0006 + style.brow), at(0.002, lift + 0.0040 + style.brow * 0.5), at(0.022, lift - 0.0022), 0.0011, color(74, 62, 58))
+            brush(at(-0.018, lift + 0.0006 + lifted), at(0.002, lift + 0.0040 + lifted * 0.5), at(0.022, lift - 0.0022), 0.0011, color(74, 62, 58))
         }
         line(P(-0.0012, 0.8245), P(-0.0040, 0.8205), P(-0.0014, 0.8185), 0.0016, color(196, 150, 138, 0.5))
         brush(P(-0.0012, 0.8205), P(-0.0026, 0.8180), P(-0.0002, 0.8160), 0.0008, color(84, 58, 54))
@@ -129,6 +129,10 @@ enum Face {
                 brush(P(-0.0115, 0.7915), P(0.000, 0.7995), P(0.0115, 0.7915), 0.0008, color(84, 56, 52))
             } else if style.mouth == .small && !smiling {
                 brush(P(-0.0070, 0.7940), P(0, 0.7962), P(0.0070, 0.7940), 0.0007, color(84, 56, 52))
+            } else if style.mouth == .cat {
+                for s in [CGFloat(-1), 1] { brush(P(0, 0.7962), P(s * 0.0052, 0.7886 - e.smile * 0.0012), P(s * 0.0108, 0.7968), 0.0007, color(84, 56, 52)) }
+            } else if style.mouth == .smile && !smiling {
+                brush(P(-0.0108, 0.7962), P(0, 0.7912), P(0.0108, 0.7962), 0.0007, color(84, 56, 52))
             } else if smiling {
                 brush(P(-0.0105, 0.7950 - bend * 0.3), P(0, 0.7950 + bend), P(0.0105, 0.7950 - bend * 0.3), 0.0007, color(84, 56, 52))
             } else {

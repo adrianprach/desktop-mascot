@@ -22,15 +22,10 @@ extension Body {
         }
     }
 
-    /// Put every joint where a moment says. Characters without the extra joints get the same turns folded into the ones they have.
+    /// Put every joint where a moment says.
     func hold(_ s: Stance, grounded: Bool) {
-        root.simdPosition = s.place; root.simdOrientation = s.turn; hips.simdOrientation = s.hips
+        root.simdPosition = s.place; root.simdOrientation = s.turn; hips.simdOrientation = s.hips; layTop()
         for (k, group) in [upperArm, foreArm, hand, thigh, shin, foot].enumerated() { for i in 0..<2 { group[i].simdOrientation = s.limbs[k * 2 + i] } }
-        guard look.supple else {
-            chest.simdOrientation = s.waist * s.chest; head.simdOrientation = s.neck * s.head
-            for i in 0..<2 { upperArm[i].simdPosition = shoulders[i] + s.collar[i].act(Stance.collarbone[i]) - Stance.collarbone[i] }
-            return
-        }
         waist.simdOrientation = s.waist; chest.simdOrientation = s.chest; neck.simdOrientation = s.neck; head.simdOrientation = s.head
         for i in 0..<2 {
             let h = helpers[i], upper = s.collar[i].inverse * s.limbs[i], lower = s.limbs[2 + i]
@@ -59,7 +54,7 @@ extension Body {
         return [(c[c.count - 1].joint, 1)]
     }
     /// Which joints move a point, given the part it belongs to. `p` is where it is when she is assembled.
-    private func hold(_ p: V3, of node: SCNNode, _ at: (SCNNode) -> V3) -> [(SCNNode, Float)] {
+    private func hold(_ p: V3, of node: SCNNode, thick: Bool, _ at: (SCNNode) -> V3) -> [(SCNNode, Float)] {
         let i = p.x < 0 ? 0 : 1, h = helpers[i]
         if node === upperArm[i] || node === foreArm[i] {
             let s = at(upperArm[i]).y, e = s - at(foreArm[i]).y, w = s - at(hand[i]).y
@@ -73,6 +68,7 @@ extension Body {
         if node === foot[i] { return along([(foot[i], -0.014), (toe[i], 0.014)], p.z - at(toe[i]).z) }
         guard node === chest else { return [(node, 1)] }
         var w = along([(hips, at(waist).y - 0.020), (waist, at(waist).y + 0.025), (chest, at(chest).y + 0.030)], p.y)
+        if thick { let c = 0.45 * smooth(0.0, 0.10, abs(p.x)); return [(chest, 1 - c), (collar[i], c)] }
         // Up the middle to the neck, and out over the shoulders to the arms.
         let n = smooth(0.050, 0.030, abs(p.x)) * smooth(at(neck).y - 0.006, at(neck).y + 0.026, p.y)
         let c = smooth(0.018, 0.050, abs(p.x)) * smooth(0.672, 0.712, p.y), a = 0.5 * smooth(0.044, 0.074, abs(p.x)) * smooth(0.680, 0.722, p.y)
@@ -102,7 +98,7 @@ extension Body {
                 let start = whole.points.count
                 whole.add(p.mesh.moved(from: rest[ObjectIdentifier(p.node)]!, scale: p.node.simdScale, to: at(p.node)))
                 for q in whole.points[start...] {
-                    var w = hold(q, of: p.node, at).filter { $0.1 > 0.0005 }
+                    var w = hold(q, of: p.node, thick: p.thick, at).filter { $0.1 > 0.0005 }
                     let sum = w.reduce(0) { $0 + $1.1 }
                     while w.count < 4 { w.append((p.node, 0)) }
                     for (n, x) in w { weights.append(x / sum); indices.append(number[ObjectIdentifier(n)]!) }

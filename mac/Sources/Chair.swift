@@ -33,13 +33,13 @@ final class Chair {
         node.isHidden = true
     }
     /// `here` runs from gone (0) to standing there (1), `sit` from her standing in front of it to sitting on it.
-    func place(here: Float, sit: Float, yaw: Float) {
+    func place(here: Float, sit: Float, yaw: Float, size: Float) {
         node.isHidden = here <= 0
         guard here > 0 else { return }
         // It pops up with a little bounce, then slides in under her as she sits.
         let grow = here >= 1 ? 1 : 1 + 2.7 * powf(here - 1, 3) + 1.7 * powf(here - 1, 2)
         let q = simd_quatf(angle: yaw, axis: V3(0, 1, 0))
-        node.simdOrientation = q; node.simdScale = V3(repeating: max(0.01, grow) * Body.grown)
-        node.simdPosition = q.act(V3(0, 0, -0.195 * (1 - sit) - Chair.back * sit)) * Body.grown
+        node.simdOrientation = q; node.simdScale = V3(repeating: max(0.01, grow) * size)
+        node.simdPosition = q.act(V3(0, 0, -0.195 * (1 - sit) - Chair.back * sit)) * size
     }
 }

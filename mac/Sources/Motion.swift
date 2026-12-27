@@ -39,7 +39,6 @@ struct Stance {
     var collar = [simd_quatf](repeating: Stance.still, count: 2)   // each shoulder; the upper arms' turns already include it
     var twist = SIMD4<Float>(repeating: 0)   // how much of each upper arm's and forearm's turn is twist along it
     var wound = SIMD4<Float>(repeating: 0)   // the same for the middle of each sleeve: it may pass half a turn, then unwinds instead of flipping over
-    static let collarbone = [V3(-0.046, -0.010, 0), V3(0.046, -0.010, 0)]
     var fingers = Stance.open
     /// Relaxed hands, as modelled. See `Body.setFingers` for the order.
     static let open = (0..<12).map { SIMD4<Float>(0, 0, 0, $0 % 6 < 4 ? 0 : 1) }

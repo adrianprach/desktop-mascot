@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p .build
 swiftc -O Sources/*.swift Tests/main.swift -o .build/test & t=$!
-swiftc -O Sources/*.swift App/main.swift -o .build/app & a=$!
+swiftc -O Sources/*.swift App/*.swift -o .build/app & a=$!
 wait $t; wait $a
 # Every check for every character, side by side.
 runs=()

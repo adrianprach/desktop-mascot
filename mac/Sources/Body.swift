@@ -4,7 +4,10 @@ import simd
 /// The jointed model all five characters share: skeleton, head, legs, skirt and arms, plus Original's uniform measured from art/original-smooth.webp.
 /// Hair is in Hair.swift and the other four outfits in Outfit.swift.
 final class Body {
-    let look: Look, tint: Look.Tint
+    private(set) var style: Style
+    /// Her colours, worked out from the style.
+    struct Tint { var hair, hairDark, light, cloth, top, cuff, legs, sock, shoe, sole, skirt, skirtDark, edging, extra: V3 }
+    let tint: Tint
     let root = SCNNode()
     let hips = SCNNode(), waist = SCNNode(), chest = SCNNode(), neck = SCNNode(), head = SCNNode()
     let lining = SCNNode()   // the dark inside of the skirt
@@ -13,14 +16,13 @@ final class Body {
     var thigh: [SCNNode] = [], shin: [SCNNode] = [], foot: [SCNNode] = []
     var rest: [ObjectIdentifier: V3] = [:]
     private(set) var hipsAt: [V3] = []   // where the legs hang from at rest
-    private(set) var shoulders: [V3] = []   // where the arms hang from at rest
     let hairMaterial = Body.glossy(), hairLine = Body.outline(Body.hairSway)
     let skirtMaterial: SCNMaterial, skirtLine: SCNMaterial
     let plain = Body.toon(""), line = Body.outline(""), fine = Body.outline("", width: 0.0013), faceMaterial = Body.toon("", soft: true)
-    let topMaterial = Body.toon(Body.topAll), topLine = Body.outline(Body.topAll)
+    let topMaterial: SCNMaterial, topLine: SCNMaterial
     /// Long tops hang over the skirt, so they move with it.
-    var fabric: SCNMaterial { look.longTop ? topMaterial : loose == nil ? plain : ribbon }
-    var fabricLine: SCNMaterial { look.longTop ? topLine : loose == nil ? line : ribbonLine }
+    var fabric: SCNMaterial { style.top.longTop ? topMaterial : loose == nil ? plain : ribbon }
+    var fabricLine: SCNMaterial { style.top.longTop ? topLine : loose == nil ? line : ribbonLine }
     /// Each hand's own skin and outline, which bend its fingers.
     private(set) var grip: [[SCNMaterial]] = []
     let ribbon = Body.toon(Body.tieSway), ribbonLine = Body.outline(Body.tieSway)
@@ -29,7 +31,8 @@ final class Body {
     static func hanging(_ knot: Float, _ end: Float) -> (V3) -> Float { { p in let t = max(0, min(1.1, (knot - p.y) / (knot - end))); return t * t } }
     var coat: [Mesh] = []   // everything a pen stroke on the hair can lie on
     var expression = Expression()
-    var parts: [(node: SCNNode, material: SCNMaterial, mesh: Mesh)] = []
+    var parts: [(node: SCNNode, material: SCNMaterial, mesh: Mesh, thick: Bool)] = []
+    var thick = false   // set while attaching a hood: it moves as one piece, or its inside and outside would come apart
     var faces: [Expression: CGImage] = [:]
 
     static let navy = rgb(51, 52, 57), navyDark = rgb(40, 40, 45)
@@ -173,7 +176,22 @@ final class Body {
         lapShape + s.replacingOccurrences(of: "float lap;", with: "float lap;\nfloat chair;").replacingOccurrences(of: "#pragma body", with: "#pragma body\nfloat3 before = _geometry.position.xyz;") + seated(lift, extra)
     }
     static let skirtAll = sitting(skirtCover, 0, "_geometry.texcoords[0].y * 0.09")
-    static let topAll = sitting(topSway, 0.030, "0.006 + clamp((out - 0.045 - 0.02 * t) * 0.35, 0.0, 0.012)")
+    static let topAll = sitting(topSway, topLift, "0.006 + clamp((out - 0.045 - 0.02 * t) * 0.35, 0.0, 0.012)")
+        .replacingOccurrences(of: "float chair;", with: "float chair;\nfloat4x4 into;\nfloat4x4 outof;")
+        .replacingOccurrences(of: "#pragma body\n", with: "#pragma body\n_geometry.position.xyz = (into * float4(_geometry.position.xyz, 1.0)).xyz; _geometry.normal = (into * float4(_geometry.normal, 0.0)).xyz;\n")
+        + "\n_geometry.position.xyz = (outof * float4(_geometry.position.xyz, 1.0)).xyz; _geometry.normal = (outof * float4(_geometry.normal, 0.0)).xyz;"
+    /// Over trousers there is no skirt to make room for, so a top stays close when she sits or kneels.
+    static let topSnug = topAll.replacingOccurrences(of: "lap * 0.54 * drop", with: "lap * 0.10 * drop").replacingOccurrences(of: "lap * 1.02 *", with: "lap * 0.20 *")
+        .replacingOccurrences(of: "mix(0.072, 0.104,", with: "mix(0.070, 0.082,").replacingOccurrences(of: "mix(0.066, 0.090,", with: "mix(0.066, 0.076,")
+    /// Long tops are laid over the skirt from a point this far above her hips, and turn with them.
+    static let topLift: Float = 0.030
+    /// Tells a long top where her hips are, since its smooth surface is drawn from the root.
+    func layTop() {
+        guard style.top.longTop else { return }
+        var m = hips.simdTransform; m.columns.3 += m.columns.1 * Body.topLift
+        let out = NSValue(scnMatrix4: SCNMatrix4(m)), into = NSValue(scnMatrix4: SCNMatrix4(m.inverse))
+        for t in [topMaterial, topLine] { t.setValue(into, forKey: "into"); t.setValue(out, forKey: "outof") }
+    }
 
     /// The same movement for cloth hung from the chest, whose heights are measured from 0.02 above the hips.
     static let topSway = skirtSway.replacingOccurrences(of: "clamp(-_geometry.position.y / 0.18, 0.0, 1.0)", with: "clamp(-(_geometry.position.y + 0.02) / 0.15, 0.0, 1.0)").replacingOccurrences(of: "_geometry.position.z += ahead *", with: "_geometry.position.z += 1.12 * ahead *").replacingOccurrences(of: "smoothstep(0.0, 0.55, drop)", with: "smoothstep(0.0, 0.72, drop)")
@@ -253,7 +271,7 @@ final class Body {
     /// Jackets, cardigans and vests are drawn long on the sheet. She wears them hip length and closer in, so the skirt shows and nothing hangs like a sack.
     let hem: Float = 0.62
     private func fitted(_ p: V3) -> V3 {
-        guard look.longTop else {
+        guard style.top.longTop else {
             // Short tops end at a high waist, where the skirt begins.
             let w = 1 - 0.045 * smooth(0.67, 0.57, p.y)
             return V3(p.x * w, p.y < 0.66 ? 0.66 - (0.66 - p.y) * 0.80 : p.y, p.z * w)
@@ -279,11 +297,12 @@ final class Body {
         return 1 + depth * v * (0.65 * sin(a * 11 + p.y * 16) + 0.35 * sin(a * 23 - p.y * 31)) + 0.05 * smooth(0.665, 0.715, p.y)
     }
     /// The other four have fuller hair on top, so a slightly smaller head brings them to the same height.
-    var headSize: Float { look == .original ? 0.642 : 0.625 }
+    var headSize: Float { style.hair == .original ? 0.642 : 0.625 }
     /// Size of the whole figure, set with `headSize` so the body is not too long for the head.
     static let grown: Float = 0.984
+    var size: Float { Body.grown * style.height.scale }
     /// The middle of her head when she stands, in body heights.
-    static let brow: CGFloat = 0.83
+    var brow: CGFloat { 0.83 * CGFloat(style.height.scale) }
     private var skirtTop = false
     let stretch: Float = 1.17   // of the chest above y 0.545
     func joint(_ node: SCNNode, _ where_: V3, _ parent: SCNNode) {
@@ -303,9 +322,9 @@ final class Body {
         if node === chest && !skirtTop { for i in mesh.points.indices where mesh.points[i].y > 0.545 { mesh.points[i].y = 0.545 + (mesh.points[i].y - 0.545) * stretch } }
         if node === chest || node === hips || node === lining { for i in mesh.points.indices { let h = hipLine(mesh.points[i].y); mesh.points[i].x *= h; mesh.points[i].z *= 1 + (h - 1) * 0.35 } }
         for m in [material, edge].compactMap({ $0 }) {
-            if let i = parts.firstIndex(where: { $0.node === node && $0.material === m }) { parts[i].mesh.add(mesh) } else {
+            if let i = parts.firstIndex(where: { $0.node === node && $0.material === m && $0.thick == thick }) { parts[i].mesh.add(mesh) } else {
                 var joined = Mesh(); joined.add(mesh)
-                parts.append((node, m, joined))
+                parts.append((node, m, joined, thick))
             }
         }
     }
@@ -319,30 +338,38 @@ final class Body {
         parts = []
     }
 
-    init(_ look: Look = .original) {
-        self.look = look; tint = look.tint
-        blouse = look.shape
+    convenience init(_ look: Look) { self.init(look.style) }
+    init(_ style: Style) {
+        self.style = style
+        let (hair, dark, light) = style.hairColour.tones, own = style.topColour.tone == nil, cloth = style.topColour.tone ?? style.top.cloth, vest = style.top == .vest
+        let skirt = style.skirtColour.dot, shoe = style.shoeColour.dot, bare = style.legs != .tights
+        tint = Tint(hair: hair, hairDark: dark, light: light, cloth: cloth, top: vest ? rgb(208, 203, 194) : cloth, cuff: own || vest || style.top == .blazer ? style.top.cuff : cloth * 0.82,
+                    legs: bare ? Body.skin : style.legColour.dot, sock: style.legColour.dot, shoe: shoe, sole: style.shoes == .canvas ? rgb(216, 210, 202) : shoe * 0.76,
+                    skirt: skirt, skirtDark: skirt * (Body.skirtDark / Body.skirt), edging: simd_min(skirt * (rgb(88, 91, 101) / Body.skirt), V3(repeating: 0.92)), extra: style.extraColour.dot)
+        blouse = style.top.shape
+        let over = style.bottom == .skirt || style.top.coat ? Body.topAll : Body.topSnug
+        topMaterial = Body.toon(over); topLine = Body.outline(over)
         skirtMaterial = Body.toon(Body.skirtAll); skirtLine = Body.outline(Body.skirtAll)
         rest[ObjectIdentifier(root)] = .zero
         joint(hips, V3(0, 0.5, 0), root)
         joint(waist, V3(0, 0.52, 0), hips); joint(lining, V3(0, 0.5, 0), hips)
-        joint(chest, V3(0, look.supple ? 0.615 : 0.52, 0), waist)
-        joint(neck, V3(0, look.supple ? 0.742 : 0.755, look.supple ? -0.006 : 0), chest)
+        joint(chest, V3(0, 0.615, 0), waist)
+        joint(neck, V3(0, 0.742, -0.006), chest)
         joint(head, V3(0, 0.755, 0), neck)
-        buildLegs(); buildSkirt(); look == .original ? buildTorso() : dress(); buildArms(); buildHead(); buildHair()
-        root.simdScale = V3(repeating: Body.grown)
+        buildLegs(); style.bottom == .skirt ? buildSkirt() : buildTrousers(); style.top == .sailor ? buildTorso() : dress(); buildArms(); buildHead(); buildHair(); buildAccessories()
+        root.simdScale = V3(repeating: size)
         head.simdScale = V3(0.905, 1, 0.97) * headSize
         waist.simdPosition.y += 0.010; head.simdPosition.y += 0.006 + 0.013   // room for her neck to show
         for i in 0..<2 {
-            (look.supple ? collar : upperArm)[i].simdPosition.y += 0.025
-            shoulders.append(upperArm[i].simdPosition); hipsAt.append(thigh[i].simdPosition)
+            collar[i].simdPosition.y += 0.025
+            hipsAt.append(thigh[i].simdPosition)
             foot[i].simdScale = V3(0.86, 1, 0.95)
             foot[i].simdPosition.x -= (i == 0 ? -1 : 1) * 0.003
         }
-        if look.supple { addHelpers(); bind([plain, line, fine, ribbon, ribbonLine]) }
+        addHelpers(); bind([plain, line, fine, ribbon, ribbonLine, topMaterial, topLine]); layTop()
         assemble()
         setHair([V3](repeating: .zero, count: Swing.hair.count)); setTie(.zero); setSkirt(.zero); setFingers(Stance.open)
-        faceMaterial.diffuse.contents = Face.draw(expression, look.faceStyle)
+        faceMaterial.diffuse.contents = Face.draw(expression, style)
     }
 
     func setHair(_ v: [V3]) {
@@ -351,8 +378,9 @@ final class Body {
         for m in [hairMaterial, hairLine] { m.setValue(a, forKey: "swayA"); m.setValue(b, forKey: "swayB") }
     }
     func setTie(_ way: V3) {
-        let v = look.supple ? (hips.simdOrientation * waist.simdOrientation * chest.simdOrientation).act(way) : way   // her smooth surface is drawn from the root, not the chest
-        for m in look.longTop ? [topMaterial, topLine] : [ribbon, ribbonLine] { m.setValue(NSValue(scnVector3: SCNVector3(v)), forKey: "tie") }
+        // Her smooth surface is drawn from the root, not the chest. Long tops are laid from the hips (see `layTop`).
+        let back = waist.simdOrientation * chest.simdOrientation, v = style.top.longTop ? back.act(way * V3(0.6, 0.6, 0.4)) : (hips.simdOrientation * back).act(way)   // a tie under a jacket is held in
+        for m in style.top.longTop ? [topMaterial, topLine] : [ribbon, ribbonLine] { m.setValue(NSValue(scnVector3: SCNVector3(v)), forKey: "tie") }
     }
     /// `chair` runs from standing or kneeling (0) to sitting on a chair (1).
     func setSkirt(_ v: V3, lap: Float = 0, chair: Float = 0) {
@@ -363,11 +391,17 @@ final class Body {
             for m in [skirtMaterial, skirtLine] { m.setValue(d, forKey: key) }
         }
     }
+    /// A new face, height or nature on the same build.
+    func restyle(_ s: Style) {
+        guard s.build == style.build else { return }
+        style = s; faces = [:]; root.simdScale = V3(repeating: size)
+        faceMaterial.diffuse.contents = Face.draw(expression, s)
+    }
     func show(_ e: Expression) {
         guard e != expression else { return }
         expression = e
         if faces.count > 24 { faces = [:] }
-        let picture = faces[e] ?? Face.draw(e, look.faceStyle)
+        let picture = faces[e] ?? Face.draw(e, style)
         faces[e] = picture
         faceMaterial.diffuse.contents = picture
     }
@@ -379,10 +413,11 @@ final class Body {
             thigh.append(a); shin.append(b); foot.append(c)
             joint(a, V3(x, 0.375, -0.004), hips); joint(b, V3(x, 0.235, -0.002), a); joint(c, V3(x, 0.085, -0.01), b)
             let t = SCNNode(); toe.append(t); joint(t, V3(x, 0.014, 0.044), c)
-            let bare = tint.sock != nil
+            let bare = style.legs != .tights || style.bottom == .trousers
             let form: (V3) -> Float = { p in
                 (bare ? 1.0 - 0.07 * smooth(0.010, 0.027, abs(p.x - x)) : 1.10 - 0.22 * smooth(0.006, 0.027, abs(p.x - x))) * (1 - 0.16 * smooth(0.338, 0.344, p.y)) * (1 - (bare ? 0.02 : 0.10) * smooth(0.012, 0.0, abs(p.y - 0.222)))
             }
+            if style.bottom != .trousers {
             attach(shaded(stack([(0.203, 0.012, 0.012, 0.012), (0.213, 0.0215, 0.024, 0.024), (0.235, 0.0258, 0.029, 0.030), (0.29, 0.0275, 0.033, 0.033), (0.40, 0.035, 0.042, 0.042)], x: x, z: -0.002, color: tint.legs, segments: 36), form), to: a, plain, line)
             attach(shaded(stack([(0.065, 0.0165, 0.020, 0.020), (0.10, 0.0170, 0.021, 0.021), (0.16, 0.0225, 0.025, 0.032), (0.200, 0.0258, 0.028, 0.032), (0.235, 0.0246, 0.028, 0.029), (0.252, 0.017, 0.020, 0.020), (0.262, 0.008, 0.009, 0.009)], x: x, z: -0.005, color: tint.legs, segments: 36), form), to: b, plain, line)
             for (dx, y0, y1) in [(-0.012, 0.246, 0.226), (0.013, 0.243, 0.228)] as [(Float, Float, Float)] {
@@ -390,6 +425,7 @@ final class Body {
                 crease([knee(y0, 1.15), knee(mix(y0, y1, 0.4), 1.0), knee(mix(y0, y1, 0.7), 0.92), knee(y1, 0.80)], 0.0011, bare ? tint.legs * V3(0.84, 0.70, 0.68) : tint.legs * 0.62, to: a) { _ in V3(0, 0, 1) }
             }
             if bare { dressLeg(s, x, a, b) }
+            }
             // Loafer, lofted from heel to toe. Squarer than an oval in section, and turned out a little.
             func corner(_ a: Float) -> Float { powf(powf(abs(cos(a)), 2.8) + powf(abs(sin(a)), 2.8), -1 / 2.8) }
             func turned(_ p: V3) -> V3 { let a = s * Float(0.06); return V3(x + p.x * cos(a) + p.z * sin(a), p.y, p.z * cos(a) - p.x * sin(a)) }
@@ -419,7 +455,7 @@ final class Body {
                 return turned(V3(cos(a) * (w * g + lift), mid + sin(a) * ((hi - mid) * g + lift), z))
             }
             let up: (V3) -> V3 = { p in V3((p.x - x) * 0.8, 0.03, 0.016) }
-            if look == .buns {
+            if style.shoes == .canvas {
                 // Canvas shoes: a pale toe cap and laces.
                 attach(shoe([(0.040, 0.0335, 0.006, 0.030), (0.052, 0.0338, 0.006, 0.0375), (0.066, 0.0312, 0.006, 0.0362), (0.081, 0.0212, 0.006, 0.0272), (0.088, 0.007, 0.010, 0.019)], tint.sole), to: c, plain, fine)
                 for z in [Float(0.004), 0.014, 0.024, 0.034] {
@@ -432,6 +468,12 @@ final class Body {
             attach(strand([-0.98, -0.62, -0.3, 0, 0.3, 0.62, 0.98].map { over($0, 0.022, 0.0010) }, [(0.0075, 0.0024), (0.0075, 0.0024)], color: tint.shoe * 0.68, steps: 30, out: up), to: c, plain, fine)
             let seam: [V3] = [over(-0.66, 0.034, 0.0008), over(-0.60, 0.050, 0.0008), over(-0.42, 0.064, 0.0008), over(0, 0.069, 0.0008), over(0.42, 0.064, 0.0008), over(0.60, 0.050, 0.0008), over(0.66, 0.034, 0.0008)]
             attach(strand(seam, [(0.0014, 0.0011), (0.0014, 0.0011)], color: Body.ink, steps: 30, out: up), to: c, plain, nil)
+            if style.shoes == .boots && style.bottom != .trousers {
+                // A soft shaft up to the calf, with a stitched top edge.
+                attach(shaded(stack([(0.052, 0.0215, 0.026, 0.026), (0.075, 0.0262, 0.0305, 0.0305), (0.105, 0.0272, 0.0315, 0.0325), (0.140, 0.0290, 0.0330, 0.0370), (0.146, 0.0300, 0.0340, 0.0382), (0.149, 0.0255, 0.0290, 0.0335)], x: x, z: -0.006, color: tint.shoe, steps: 6, segments: 40)) { p in 1.06 - 0.20 * smooth(0.008, 0.028, abs(p.x - x)) }, to: b, plain, line)
+                crease([(0.104, -0.014), (0.098, -0.002), (0.103, 0.012)].map { V3(x + $0.1, $0.0, -0.006 + 0.0318 * sqrt(1 - ($0.1 / 0.0272) * ($0.1 / 0.0272)) + 0.0012) }, 0.0012, tint.shoe * 0.60, to: b) { _ in V3(0, 0, 1) }
+                crease([(0.088, 0.013), (0.083, 0.002), (0.087, -0.011)].map { V3(x + $0.1, $0.0, -0.006 + 0.0308 * sqrt(1 - ($0.1 / 0.0265) * ($0.1 / 0.0265)) + 0.0012) }, 0.0011, tint.shoe * 0.60, to: b) { _ in V3(0, 0, 1) }
+            }
             // Light catching the toe, the strap and the outer side.
             let shine = tint.shoe * 2.1
             for (u0, z0, u1, z1, w) in [(-0.44, 0.0725, -0.10, 0.0775, 0.0018), (0.10, 0.0775, 0.24, 0.0765, 0.0013), (-0.34, 0.050, -0.16, 0.056, 0.0014), (s * 0.80, -0.022, s * 0.80, 0.006, 0.0016)] as [(Float, Float, Float, Float, Float)] {
@@ -446,9 +488,9 @@ final class Body {
     func buildSkirt() {
         let segments = 224, pleats: Float = 14
         var m = Mesh()
-        let rows: [(Float, Float, Float)] = (look.longTop ? [(0.575, 0.082, 0.072), (0.545, 0.087, 0.077)] : [(0.600, 0.0785, 0.0735), (0.578, 0.0835, 0.0775), (0.556, 0.087, 0.080), (0.535, 0.0905, 0.082)]) + [ (0.50, 0.099, 0.088), (0.45, 0.110, 0.098), (0.40, 0.119, 0.106), (0.36, 0.123, 0.110), (0.333, 0.126, 0.113)]
-        let fine = look.longTop ? 6 : 10, count = (rows.count - 1) * fine + 1
-        let edging = look == .bob ? rgb(96, 58, 64) : rgb(88, 91, 101)
+        let rows: [(Float, Float, Float)] = (style.top.longTop ? [(0.575, 0.082, 0.072), (0.545, 0.087, 0.077)] : [(0.600, 0.0785, 0.0735), (0.578, 0.0835, 0.0775), (0.556, 0.087, 0.080), (0.535, 0.0905, 0.082)]) + [ (0.50, 0.099, 0.088), (0.45, 0.110, 0.098), (0.40, 0.119, 0.106), (0.36, 0.123, 0.110), (0.333, 0.126, 0.113)]
+        let fine = style.top.longTop ? 6 : 10, count = (rows.count - 1) * fine + 1
+        let edging = style.wornHem ? rgb(96, 58, 64) : tint.edging
         for i in 0..<count {
             let k0 = min(i / fine, rows.count - 2), part = Float(i - k0 * fine) / Float(fine), above = rows[k0], below = rows[k0 + 1]
             let r = (mix(above.0, below.0, part), mix(above.1, below.1, part), mix(above.2, below.2, part))
@@ -456,17 +498,18 @@ final class Body {
             for k in 0..<segments {
                 let a = Float(k) / Float(segments) * 2 * .pi
                 let f = (a / (2 * .pi) * pleats).truncatingRemainder(dividingBy: 1)
-                let fold = 1 + (smooth(0, 0.14, f) - f - 0.2) * 0.075 * (look.longTop ? t : smooth(0.585, 0.34, r.0))
-                // Choppy Bob's hem is worn and stained.
-                let worn: Float = look == .bob && i == count - 1 ? 0.0045 * sin(a * 23) * sin(a * 9 + 1) : 0
-                let tuck: Float = look.longTop ? 1 - 0.18 * smooth(0.345, 0.45, r.0) : 1   // slimmer where a long top covers it
+                let fold = 1 + (smooth(0, 0.14, f) - f - 0.2) * 0.075 * (style.top.longTop ? t : smooth(0.585, 0.34, r.0))
+                // A worn hem is frayed and stained.
+                let worn: Float = style.wornHem && i == count - 1 ? 0.0045 * sin(a * 23) * sin(a * 9 + 1) : 0
+                let tuck: Float = style.top.coat ? 0.74 : style.top.longTop ? 1 - 0.18 * smooth(0.345, 0.45, r.0) : 1   // slimmer where a long top covers it
                 m.points.append(V3(cos(a) * r.1 * fold * tuck, r.0 + (0.014 * cos(a) * cos(a) - 0.005) * t + worn, sin(a) * r.2 * fold * tuck))
                 // Each pleat catches the light along its middle, and a stripe runs round above the hem.
-                var cloth = (Body.skirtDark + (Body.skirt - Body.skirtDark) * smooth(0.05, 0.22, f)) * (1 + 0.16 * smooth(0.2, 0.5, f) * smooth(0.95, 0.6, f) * smooth(0.1, 0.7, t))
+                var cloth = (tint.skirtDark + (tint.skirt - tint.skirtDark) * smooth(0.05, 0.22, f)) * (1 + 0.16 * smooth(0.2, 0.5, f) * smooth(0.95, 0.6, f) * smooth(0.1, 0.7, t))
+                cloth = style.bottomPattern.on(cloth, a * 0.11, r.0)
                 if r.0 < 0.3485 && r.0 > 0.3415 { cloth = edging * (0.70 + 0.30 * smooth(0.05, 0.22, f)) }
                 // A plain waistband shows where a short top ends and the skirt begins.
-                if !look.longTop && r.0 > 0.5575 { cloth = r.0 < 0.5605 ? Body.ink : Body.skirt * 1.32 }
-                let stain: Float = look == .bob ? 0.45 * smooth(0.55, 1, t) * smooth(-0.1, 0.8, sin(a * 3 + 0.6)) : 0
+                if !style.top.longTop && r.0 > 0.5575 { cloth = r.0 < 0.5605 ? Body.ink : tint.skirt * 1.32 }
+                let stain: Float = style.wornHem ? 0.45 * smooth(0.55, 1, t) * smooth(-0.1, 0.8, sin(a * 3 + 0.6)) : 0
                 m.colors.append(cloth + (rgb(104, 72, 62) - cloth) * stain)
                 m.uvs.append(SIMD2(0, fold - 1))   // so the pleats still show in her lap
             }
@@ -484,9 +527,9 @@ final class Body {
         for k in 0..<n { m.tris += [under + k, under + (k + 1) % n, middle] }
         m.faceOut()
         var below = m
-        if !look.longTop { let first = Int32((0..<count).filter { m.points[$0 * segments].y > 0.548 }.count) * n; below.tris = stride(from: 0, to: m.tris.count, by: 3).flatMap { i in m.tris[i..<i + 3].allSatisfy { $0 >= first } ? Array(m.tris[i..<i + 3]) : [] } }
+        if !style.top.longTop { let first = Int32((0..<count).filter { m.points[$0 * segments].y > 0.548 }.count) * n; below.tris = stride(from: 0, to: m.tris.count, by: 3).flatMap { i in m.tris[i..<i + 3].allSatisfy { $0 >= first } ? Array(m.tris[i..<i + 3]) : [] } }
         attach(below, to: hips, skirtMaterial, skirtLine)
-        if !look.longTop {
+        if !style.top.longTop {
             // Above her hips the skirt bends with her chest: the same cloth again, down to where the two meet.
             var high = Mesh(); let keep = Int32((0..<count).filter { m.points[$0 * segments].y > 0.515 }.count)
             high.points = m.points.prefix(Int(keep) * segments).map { $0 - V3(0, 0.010, 0) };   // her chest sits that much higher than it is modelled
@@ -582,11 +625,11 @@ final class Body {
         }
     }
     func buildTorso() {
-        attach(shaded(stack(blouse, color: Body.navy, steps: 8, segments: 48)) { p in
+        attach(shaded(stack(blouse, color: tint.cloth, steps: 8, segments: 48)) { p in
             // Darker toward the sides and under the collar, a little lighter near the hem.
             (1.06 - 0.16 * smooth(0.045, 0.092, abs(p.x)) - 0.10 * smooth(0.60, 0.68, p.y) + 0.05 * smooth(0.60, 0.55, p.y)) * drape(p, from: 0.64, to: 0.56)
         }, to: chest, plain, line)
-        let fold = Body.navy * 0.68
+        let fold = tint.cloth * 0.68
         for (front, x0, y0, x1, y1, x2, y2, w) in [
             (true, -0.084, 0.672, -0.070, 0.650, -0.050, 0.638, 0.0018), (true, 0.084, 0.674, 0.068, 0.654, 0.052, 0.644, 0.0018),
             (true, -0.087, 0.650, -0.078, 0.622, -0.070, 0.600, 0.0016), (true, 0.086, 0.648, 0.079, 0.618, 0.066, 0.594, 0.0017),
@@ -600,11 +643,11 @@ final class Body {
         attach(stack([(0.70, 0.038, 0.040, 0.042), (0.720, 0.028, 0.032, 0.035), (0.734, 0.0250, 0.029, 0.032), (0.738, 0.022, 0.025, 0.028)], color: knit), to: chest, plain, line)
         var neck = stack([(0.722, 0.0235, 0.0255, 0.027), (0.81, 0.0225, 0.0245, 0.027)], color: Body.skin * V3(0.86, 0.80, 0.80))
         // Behind, the parting shows hair, not neck.
-        for i in neck.points.indices where neck.points[i].z < -0.004 { neck.colors[i] = tint.hairDark }
+        for i in neck.points.indices where style.hair == .original && neck.points[i].z < -0.004 { neck.colors[i] = tint.hairDark }
         attach(neck, to: chest, plain, line)
         // Sailor collar and the knit behind it, traced from the photo.
         func hem(_ x: Float) -> Float { 766 - 0.0104 * x * x }
-        sheet([(-27, 797), (-34, 777), (-27, 757), (-16, 742)], [(27, 797), (34, 777), (27, 757), (16, 742)], 0.0014) { x, y in Body.navy * 0.94 + (knit - Body.navy * 0.94) * smooth(-0.6, 0.6, y - hem(x)) }
+        sheet([(-27, 797), (-34, 777), (-27, 757), (-16, 742)], [(27, 797), (34, 777), (27, 757), (16, 742)], 0.0014) { x, y in tint.cloth * 0.94 + (knit - tint.cloth * 0.94) * smooth(-0.6, 0.6, y - hem(x)) }
         pen([(-28, 758), (-14, 764), (0, 766), (14, 764), (28, 758)], 0.0008, 0.0020, Body.ink)
         let red = Body.red * 1.10
         for s in [Float(-1), 1] {
@@ -636,18 +679,29 @@ final class Body {
             let shoulder = V3(s * 0.084, 0.690, -0.002), elbow = V3(s * 0.124, 0.570, 0.002), wrist = V3(s * 0.139, 0.470, 0.010)
             upperArm.append(a); foreArm.append(b); hand.append(c)
             let girdle = SCNNode(); collar.append(girdle)
-            joint(girdle, look.supple ? V3(s * 0.022, 0.700, -0.002) : V3(0, 0.52, 0), chest)
+            joint(girdle, V3(s * 0.022, 0.700, -0.002), chest)
             joint(a, shoulder, girdle); joint(b, elbow, a); joint(c, wrist, b)
             let out: (V3) -> V3 = { _ in V3(0, 0, 1) }
             let upper = [shoulder + V3(-s * 0.012, 0.018, 0), shoulder + V3(s * 0.010, -0.02, 0), elbow, elbow + V3(s * 0.004, -0.022, 0)]
-            let puff = look.puff
-            let upperSize: [(Float, Float)] = [(0.012, 0.018), (0.031, 0.035), (0.0275 * puff, 0.031 * puff), (0.012, 0.014)]
+            let puff = style.top.puff, short = style.top.shortSleeves, sleeveColour = short ? Body.skin : tint.top
+            func dyed(_ m: Mesh, _ middle: [V3]) -> Mesh {
+                guard style.topPattern != .plain, m.colors[0] != Body.skin, style.top != .vest, style.top != .pinafore else { return m }
+                var m = m; for i in m.points.indices { let p = m.points[i], c = curve(middle, 0.5); m.colors[i] = style.topPattern.on(m.colors[i], atan2(p.x - c.x, p.z) * 0.032, p.y * 1.02) }; return m
+            }
+            let upperSize: [(Float, Float)] = short ? [(0.012, 0.018), (0.027, 0.030), (0.0218, 0.0236), (0.012, 0.014)] : [(0.012, 0.018), (0.031, 0.035), (0.0275 * puff, 0.031 * puff), (0.012, 0.014)]
             let lower = [elbow + V3(-s * 0.004, 0.026, 0), elbow, V3(s * 0.134, 0.520, 0.005), wrist + V3(0, 0.018, 0), wrist + V3(0, 0.010, 0)]
-            let lowerSize: [(Float, Float)] = [(0.014, 0.016), (0.0275 * puff, 0.031 * puff), (0.0280 * puff, 0.0308 * puff), (0.0250 * (1 + (puff - 1) * 0.6), 0.0275 * (1 + (puff - 1) * 0.6)), (0.018, 0.020)]
+            let lowerSize: [(Float, Float)] = short ? [(0.006, 0.008), (0.0212, 0.0230), (0.0205, 0.0218), (0.0160, 0.0150), (0.0140, 0.0120)] : [(0.014, 0.016), (0.0275 * puff, 0.031 * puff), (0.0280 * puff, 0.0308 * puff), (0.0250 * (1 + (puff - 1) * 0.6), 0.0275 * (1 + (puff - 1) * 0.6)), (0.018, 0.020)]
             /// Soft diagonal folds, deeper round the elbow.
             let bend: (V3) -> Float = { p in 1 + 0.075 * smooth(0.09, 0.0, abs(p.y - 0.575)) * sin(p.y * 150 + (p.x - elbow.x) * s * 40 + p.z * 45) + 0.05 * smooth(0.66, 0.70, p.y) }
-            attach(shaded(strand(upper, upperSize, color: tint.top, steps: 40, segments: 28, out: out), bend), to: a, plain, line)
-            attach(shaded(strand(lower, lowerSize, color: tint.top, steps: 32, segments: 28, out: out)) { p in (1 - 0.14 * smooth(0.508, 0.485, p.y)) * bend(p) }, to: b, plain, line)
+            if short {
+                // A bare arm is one piece from the shoulder into the hand, so no seam shows at the elbow or wrist.
+                var arm = strand([upper[0], upper[1], (shoulder + elbow) / 2, elbow, V3(s * 0.134, 0.520, 0.005), wrist + V3(0, 0.014, 0), wrist + V3(0, -0.006, 0)], [(0.012, 0.018), (0.026, 0.029), (0.0238, 0.0262), (0.0212, 0.0230), (0.0200, 0.0212), (0.0160, 0.0152), (0.0130, 0.0118)], color: Body.skin, steps: 72, segments: 28, out: out)
+                arm.ink = arm.points.map { smooth(0.474, 0.494, $0.y) }
+                attach(shaded(arm) { _ in 0.98 }, to: a, plain, line)
+            } else {
+            attach(shaded(dyed(strand(upper, upperSize, color: sleeveColour, steps: 40, segments: 28, out: out), upper), short ? { _ in 0.98 } : bend), to: a, plain, line)
+            attach(shaded(dyed(strand(lower, lowerSize, color: sleeveColour, steps: 32, segments: 28, out: out), lower)) { p in short ? 0.98 : (1 - 0.14 * smooth(0.508, 0.485, p.y)) * bend(p) }, to: b, plain, line)
+            }
             /// Creases on a sleeve, from (distance along, angle around) pairs. Angle 0 points outward and a quarter turn is the front.
             func sleeve(_ path: [V3], _ size: [(Float, Float)], _ from: (Float, Float), _ to: (Float, Float), _ width: Float, _ node: SCNNode) {
                 let points = (0..<5).map { i -> V3 in
@@ -657,6 +711,13 @@ final class Body {
                 let middle = curve(path, (from.0 + to.0) / 2)
                 crease(points, width, tint.top * 0.68, to: node) { V3($0.x - middle.x, 0, $0.z - middle.z) }
             }
+            if short {
+                // A loose sleeve to above the elbow.
+                let half = [upper[0], curve(upper, 0.20), curve(upper, 0.38), curve(upper, 0.56), curve(upper, 0.565)]
+                attach(shaded(dyed(strand(half, [(0.012, 0.018), (0.0320, 0.0360), (0.0345, 0.0390), (0.0365, 0.0415), (0.0240, 0.0270)], color: tint.top, steps: 40, segments: 36, out: out), half), bend), to: a, plain, line)
+                let near = curve(upper, 0.52)
+                attach(strand((0...20).map { let q = Float($0) / 20 * 2 * .pi; return near + V3(cos(q) * 0.0368, 0, sin(q) * 0.0418) }, [(0.0008, 0.0008), (0.0008, 0.0008)], color: tint.top * 0.62, steps: 40, segments: 6) { $0 - near }, to: a, plain, nil)
+            } else {
             // Pulled from the armpit, bunched at the elbow, gathered into the cuff.
             for f in [(0.34, 2.7, 0.46, 1.5, 0.0017), (0.42, 2.9, 0.58, 1.9, 0.0014), (0.36, 3.6, 0.48, 4.7, 0.0016), (0.66, 0.5, 0.60, 1.7, 0.0014), (0.64, 5.8, 0.58, 4.8, 0.0013)] as [(Float, Float, Float, Float, Float)] {
                 sleeve(upper, upperSize, (f.0, f.1), (f.2, f.3), f.4, a)
@@ -665,10 +726,19 @@ final class Body {
                 sleeve(lower, lowerSize, (f.0, f.1), (f.2, f.3), f.4, b)
             }
             let cuff = stack([(0.454, 0.017, 0.019, 0.019), (0.456, 0.0212, 0.024, 0.024), (0.485, 0.0222, 0.025, 0.025), (0.488, 0.017, 0.019, 0.019)], x: wrist.x, z: wrist.z, color: tint.cuff)
-            attach(cuff, to: b, plain, line)
+            if !short { attach(cuff, to: b, plain, line) }
+            }
+            if style.top == .track {
+                for (path, size, node, r) in [(upper, upperSize, a, (Float(0.24), Float(0.66))), (lower, lowerSize, b, (0.25, 0.72))] {
+                    for d in [Float(-0.16), 0.16] {
+                        let line = (0...6).map { k -> V3 in let t = mix(r.0, r.1, Float(k) / 6); return curve(path, t) + V3(s * cos(d) * (curve(size.map { $0.0 }, t) + 0.0006), 0, sin(d) * (curve(size.map { $0.1 }, t) + 0.0006)) }
+                        attach(strand(line, [(0.0026, 0.0009), (0.0026, 0.0009)], color: rgb(218, 214, 206), steps: 20, segments: 8) { _ in V3(s, 0, 0) }, to: node, plain, nil)
+                    }
+                }
+            }
             finishSleeve(s, wrist, a, b, at: { curve(upper, $0) })
-            for y in look == .original ? [Float(0.466), 0.476] : look == .bob ? [Float(0.465), 0.476] : [] {
-                attach(stack([(y - 0.0036, 0.0222, 0.0250, 0.0250), (y, 0.0236, 0.0264, 0.0264), (y + 0.0036, 0.0222, 0.0250, 0.0250)], x: wrist.x, z: wrist.z, color: look == .bob ? rgb(136, 54, 62) : Body.red), to: b, plain, nil)
+            for y in style.top == .sailor ? [Float(0.466), 0.476] : style.top == .scarf ? [Float(0.465), 0.476] : [] {
+                attach(stack([(y - 0.0036, 0.0222, 0.0250, 0.0250), (y, 0.0236, 0.0264, 0.0264), (y + 0.0036, 0.0222, 0.0250, 0.0250)], x: wrist.x, z: wrist.z, color: style.top == .scarf ? rgb(136, 54, 62) : Body.red), to: b, plain, nil)
             }
             // Relaxed hand, traced from the photo. `h` is (toward the back of the hand, height, toward the thumb), in thousandths.
             func h(_ back: Float, _ y: Float, _ thumb: Float) -> V3 { V3(wrist.x + s * back / 1000, y / 1000, wrist.z + thumb / 1000) }
@@ -695,12 +765,12 @@ final class Body {
             (0.7940, 0.0525, [0.0825, 0.050], [0.087, 0.022]), (0.8070, 0.0655, [0.087, 0.070], [0.0895, 0.038]), (0.8220, 0.0745, [0.0895, 0.080], [0.0895, 0.055]),
             (0.8400, 0.0790, [0.091, 0.088], [0.090, 0.070]), (0.8600, 0.0800, [0.092, 0.095], [0.091, 0.086]), (0.9000, 0.0800, [0.090, 0.098], [0.092, 0.094]),
             (0.9400, 0.0700, [0.076, 0.085], [0.078, 0.083]), (0.9700, 0.0450, [0.048, 0.055], [0.048, 0.055]), (0.9820, 0.0060, [0.008, 0.010], [0.008, 0.010])]
-        var m = stack(rows.map { r in let d = look == .original ? r.2 : r.3; return (r.0, r.1, d.x, d.y) }, color: V3(1, 1, 1), steps: 8, segments: 96)
+        var m = stack(rows.map { r in let d = style.hair == .original ? r.2 : r.3; return (r.0, r.1, d.x, d.y) }, color: V3(1, 1, 1), steps: 8, segments: 96)
         for i in m.points.indices {
             var p = m.points[i]
             if p.z > 0 {
                 // A flatter front carries the drawing better, with a small nose.
-                if look != .original {
+                if style.hair != .original {
                     // A pointed nose: a long slope down to the tip, then sharply back in.
                     let d = p.y - 0.823, slope = d > 0 ? exp(-d / 0.013) : exp(-(d / 0.0065) * (d / 0.0065))
                     p.z += 0.015 * slope * exp(-(p.x / 0.0085) * (p.x / 0.0085))
@@ -718,7 +788,7 @@ final class Body {
         // From the chin the jaw climbs toward the ears.
         m.points = m.points.map { V3($0.x, $0.y + 0.024 * smooth(0.830, 0.778, $0.y) * smooth(0.066, -0.010, $0.z), $0.z) }
         attach(m, to: head, faceMaterial, line)
-        if look != .original {
+        if style.hair != .original {
             for s in [Float(-1), 1] {
                 // Leaning back, with a fold inside.
                 let c = V3(s * 0.086, 0.843, -0.026)

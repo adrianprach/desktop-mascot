@@ -1,22 +1,5 @@
 import SceneKit
 
-extension Look {
-    var longTop: Bool { self == .blazer || self == .buns || self == .ponytail }
-    /// Has the extra spine, neck, shoulder, twist and toe joints, and one smooth surface over them (Skin.swift).
-    var supple: Bool { self == .original }
-    var puff: Float { self == .buns ? 1.10 : self == .ponytail ? 1.06 : 1 }
-    /// Half-width, front and back depth of the top at each height.
-    var shape: [(Float, Float, Float, Float)] {
-        let shoulders: [(Float, Float, Float, Float)] = [(0.70, 0.088, 0.057, 0.076), (0.722, 0.063, 0.043, 0.062), (0.735, 0.032, 0.032, 0.042)]
-        switch self {
-        case .original, .bob: return Body.sailorShape
-        case .blazer: return [(0.403, 0.130, 0.119, 0.119), (0.408, 0.134, 0.123, 0.123), (0.46, 0.121, 0.112, 0.112), (0.52, 0.104, 0.099, 0.097), (0.59, 0.097, 0.092, 0.090), (0.63, 0.096, 0.082, 0.089), (0.67, 0.095, 0.070, 0.083)] + shoulders
-        case .buns: return [(0.366, 0.128, 0.117, 0.117), (0.370, 0.132, 0.121, 0.121), (0.402, 0.132, 0.121, 0.121), (0.414, 0.138, 0.127, 0.127), (0.47, 0.129, 0.119, 0.119), (0.53, 0.112, 0.105, 0.103), (0.59, 0.102, 0.096, 0.094), (0.63, 0.099, 0.084, 0.093), (0.67, 0.096, 0.071, 0.086)] + shoulders
-        case .ponytail: return [(0.386, 0.127, 0.116, 0.116), (0.390, 0.131, 0.120, 0.120), (0.420, 0.129, 0.118, 0.118), (0.432, 0.134, 0.123, 0.123), (0.48, 0.124, 0.115, 0.115), (0.53, 0.109, 0.103, 0.101), (0.59, 0.100, 0.095, 0.093), (0.63, 0.098, 0.083, 0.091), (0.67, 0.096, 0.070, 0.085)] + shoulders
-        }
-    }
-}
-
 /// The other four outfits, traced from the character sheet. Positions are the sheet's own, in thousandths of its figures' height.
 extension Body {
     typealias Line = [(Float, Float)]
@@ -24,12 +7,12 @@ extension Body {
 
     private func fit(_ p: (Float, Float)) -> (Float, Float) {
         // Her chest is a little longer than the sheet's.
-        let y = p.1 / 1000, h = y > 0.545 ? min(0.545 + (y - 0.545) * stretch / 1.07, look == .buns || look == .ponytail ? 0.763 : 1) : y
+        let y = p.1 / 1000, h = y > 0.545 ? min(0.545 + (y - 0.545) * stretch / 1.07, [.cardigan, .vest, .shirt, .pinafore].contains(style.top) ? 0.763 : 1) : y
         return (p.0 * 0.88, (h + 0.010) * 1025)
     }
-    private func flip(_ s: Float, _ l: Line) -> Line { l.map { (s * $0.0, $0.1) } }
+    func flip(_ s: Float, _ l: Line) -> Line { l.map { (s * $0.0, $0.1) } }
     /// A piece of cloth between two edges, with an inked border.
-    private func patch(_ a: Line, _ b: Line, _ lift: Float, _ color: V3, front: Bool = true, border: Float = 1.7, columns: Int32 = 16) {
+    func patch(_ a: Line, _ b: Line, _ lift: Float, _ color: V3, front: Bool = true, border: Float = 1.7, columns: Int32 = 16) {
         let a = a.map(fit), b = b.map(fit)
         if border > 0 {
             var p = a.map { SIMD2($0.0, $0.1) }, q = b.map { SIMD2($0.0, $0.1) }
@@ -45,8 +28,8 @@ extension Body {
         }
         sheet(a, b, lift + (border > 0 ? 0.0010 : 0), columns: columns, front: front) { _, _ in color }
     }
-    private func ink(_ l: Line, _ w: Float = 0.0007, _ color: V3? = nil, lift: Float = 0.0022, front: Bool = true) { pen(l.map(fit), w, lift, color ?? Body.ink, front: front) }
-    private func button(_ x: Float, _ y: Float, _ r: Float, _ color: V3) {
+    func ink(_ l: Line, _ w: Float = 0.0007, _ color: V3? = nil, lift: Float = 0.0022, front: Bool = true) { pen(l.map(fit), w, lift, color ?? Body.ink, front: front) }
+    func button(_ x: Float, _ y: Float, _ r: Float, _ color: V3) {
         let p = fit((x, y)), c = on(p.0, p.1, 0.004)
         attach(ball(c, V3(r, c.y < 0.545 ? r / hem : r, 0.0028), color: color), to: chest, fabric, fabricLine)
     }
@@ -54,7 +37,7 @@ extension Body {
         attach(stack([(0.712, 0.0255, 0.027, 0.029), (0.81, 0.0225, 0.0245, 0.027)], color: Body.skin * V3(0.92, 0.87, 0.86)), to: chest, plain, line)
     }
     /// Shirt collar: a band round the neck and two points in front.
-    private func shirtCollar(_ color: V3) {
+    func shirtCollar(_ color: V3) {
         var band = stack([(0.712, 0.046, 0.046, 0.050), (0.728, 0.038, 0.040, 0.044), (0.737, 0.034, 0.036, 0.040), (0.7385, 0.030, 0.031, 0.036)], color: color, segments: 48)
         for i in band.points.indices where band.points[i].z > 0 && abs(band.points[i].x) < 0.026 { band.colors[i] = Body.skin * V3(0.92, 0.87, 0.86) }
         attach(band, to: chest, plain, line)
@@ -62,17 +45,17 @@ extension Body {
         for s in [Float(-1), 1] { patch(flip(s, [(33, 755), (30, 730), (23, 709)]), flip(s, [(48, 748), (58, 720), (65, 690)]), 0.0085, color) }
     }
     private func necktie(_ knot: Float, _ wide: Float, _ end: Float) {
-        if look != .ponytail { loose = hang(knot - 26, end) }   // that one is tucked into the vest
+        if style.top != .vest { loose = hang(knot - 26, end) }   // that one is tucked into the vest
         defer { loose = nil }
         for s in [Float(-1), 1] { patch(flip(s, [(4, knot), (22, knot + 26), (36, knot + 40)]), flip(s, [(10, knot - 12), (30, knot + 10), (44, knot + 28)]), 0.0062, Body.tie, columns: 6) }
         patch([(-7, knot - 24), (-wide * 0.72, mix(knot - 24, end, 0.42)), (-wide, end + 42), (-0.5, end)], [(7, knot - 24), (wide * 0.72, mix(knot - 24, end, 0.42)), (wide, end + 42), (0.5, end)], 0.0066, Body.tie)
         patch([(-14, knot + 2), (-9, knot - 26)], [(14, knot + 2), (9, knot - 26)], 0.0084, Body.tie * 1.12)
         stripes(knot - 24, wide, end)
     }
-    private func hang(_ knot: Float, _ end: Float) -> (V3) -> Float { Body.hanging(on(0, fit((0, knot)).1, 0).y, on(0, fit((0, end)).1, 0).y) }
+    func hang(_ knot: Float, _ end: Float) -> (V3) -> Float { Body.hanging(on(0, fit((0, knot)).1, 0).y, on(0, fit((0, end)).1, 0).y) }
     /// Slanting stripes down a tie.
     private func stripes(_ top: Float, _ wide: Float, _ end: Float) {
-        let color = look == .blazer ? rgb(142, 74, 82) : look == .buns ? rgb(132, 114, 140) : rgb(156, 142, 108)
+        let color = style.top == .blazer ? rgb(142, 74, 82) : style.top == .cardigan ? rgb(132, 114, 140) : rgb(156, 142, 108)
         for y in stride(from: top - 16, to: end + 40, by: -26) {
             let t = (top - y) / (top - end - 42), w = mix(6.0, wide * 0.90, t) - 1.5
             for (d, thick) in [(Float(0), Float(4.5)), (-8, 1.6)] {
@@ -81,24 +64,29 @@ extension Body {
         }
     }
     /// Knitted ribs round the hem.
-    private func ribs(_ top: Float, _ bottom: Float, _ color: V3) {
+    func ribs(_ top: Float, _ bottom: Float, _ color: V3) {
         for front in [true, false] {
             for x in stride(from: Float(-126), through: 126, by: 12) { ink([(x, top), (x, bottom)], 0.0006, color, lift: 0.0012, front: front) }
             ink([(-142, top + 5), (0, top + 1), (142, top + 5)], 0.0009, color * 0.8, lift: 0.0014, front: front)
         }
     }
-    private func shell(_ color: V3) {
-        attach(shaded(stack(blouse, color: color, steps: 6, segments: 112)) { p in (1.04 - 0.13 * smooth(0.055, 0.125, abs(p.x)) - 0.06 * smooth(0.62, 0.70, p.y)) * drape(p, from: 0.60, to: 0.44) }, to: chest, fabric, fabricLine)
+    func shell(_ color: V3) {
+        let knitted = style.top == .sweater
+        var cloth = stack(blouse, color: color, steps: style.topPattern == .plain ? 6 : 12, segments: style.topPattern == .plain && !knitted ? 112 : 240)
+        let print = style.top == .pinafore ? style.bottomPattern : style.topPattern
+        for i in cloth.points.indices { let p = cloth.points[i], a = atan2(p.x, p.z); cloth.colors[i] = print.on(color, a * 0.11, p.y > 0.545 ? p.y * stretch : p.y * hem) * (knitted ? 0.92 + 0.12 * abs(sin(a * 26 + 0.8 * sin(p.y * 90))) : 1) }
+        attach(shaded(cloth) { p in (1.04 - 0.13 * smooth(0.055, 0.125, abs(p.x)) - 0.06 * smooth(0.62, 0.70, p.y)) * drape(p, from: 0.60, to: 0.44) }, to: chest, fabric, fabricLine)
     }
 
     func dress() {
         throat()
-        switch look {
-        case .original: break
+        switch style.top {
+        case .sailor: break
         case .blazer: blazer()
-        case .buns: cardigan()
-        case .bob: tatteredSailor()
-        case .ponytail: sweaterVest()
+        case .cardigan: cardigan()
+        case .scarf: tatteredSailor()
+        case .vest: sweaterVest()
+        default: dressNew()
         }
     }
 
@@ -127,11 +115,11 @@ extension Body {
             patch(flip(s, [(84, 496), (86, 474)]), flip(s, [(118, 490), (118, 468)]), 0.0024, top * 1.08)
             ink(flip(s, [(76, 560), (80, 520), (78, 470)]), 0.0005, top * 0.6)
             // Hood edges, coming round from the back to meet under the tie.
-            attach(strand([V3(s * 0.010, 0.664, 0.079), V3(s * 0.040, 0.698, 0.059), V3(s * 0.066, 0.730, 0.030), V3(s * 0.062, 0.738, -0.030), V3(s * 0.020, 0.730, -0.066)], [(0.006, 0.004), (0.015, 0.007), (0.018, 0.009), (0.018, 0.010), (0.014, 0.010)], color: hoodie * 0.96, steps: 30) { V3($0.x, 0.05, $0.z + 0.01) }, to: chest, plain, line)
+            thick = true; attach(strand([V3(s * 0.010, 0.664, 0.079), V3(s * 0.040, 0.698, 0.059), V3(s * 0.066, 0.730, 0.030), V3(s * 0.062, 0.738, -0.030), V3(s * 0.020, 0.730, -0.066)], [(0.006, 0.004), (0.015, 0.007), (0.018, 0.009), (0.018, 0.010), (0.014, 0.010)], color: hoodie * 0.96, steps: 30) { V3($0.x, 0.05, $0.z + 0.01) }, to: chest, plain, line); thick = false
         }
         for y in [Float(530), 478] { button(58, y, 0.0062, Body.gold); ink([(-62, y), (-52, y - 1)], 0.0008) }
                 // Hood lying on her back.
-        attach(stack([(0.618, 0.010, 0.006, 0.016), (0.630, 0.036, 0.008, 0.044), (0.660, 0.066, 0.010, 0.060), (0.690, 0.080, 0.012, 0.062), (0.716, 0.070, 0.012, 0.038), (0.732, 0.040, 0.010, 0.012)], z: -0.066, color: hoodie, segments: 36), to: chest, plain, line)
+        thick = true; attach(stack([(0.618, 0.010, 0.006, 0.016), (0.630, 0.036, 0.008, 0.044), (0.660, 0.066, 0.010, 0.060), (0.690, 0.080, 0.012, 0.062), (0.716, 0.070, 0.012, 0.038), (0.732, 0.040, 0.010, 0.012)], z: -0.066, color: hoodie, segments: 36), to: chest, plain, line); thick = false
         ink([(0, 625), (0, 540), (0, 446)], 0.0009, front: false)
         patch([(-1, 446), (-9, 398)], [(1, 446), (9, 398)], 0.0016, rgb(24, 22, 28), front: false, border: 0.6)
         ink([(-46, 545), (-10, 532), (36, 542)], 0.0011, top * 0.66, front: false); ink([(10, 512), (30, 518), (50, 530)], 0.0010, top * 0.66, front: false)
@@ -141,7 +129,7 @@ extension Body {
         let knit = tint.top, dark = knit * 0.62
         shell(knit)
         patch([(-44, 742), (-52, 690), (-39, 575), (-47, 470), (-42, 392)], [(44, 742), (52, 690), (39, 575), (47, 470), (42, 392)], 0.0022, rgb(196, 187, 177))
-        patch([(-1, 452), (-20, 384)], [(1, 452), (20, 384)], 0.0040, Body.skirt, border: 1.2)
+        patch([(-1, 452), (-20, 384)], [(1, 452), (20, 384)], 0.0040, tint.skirt, border: 1.2)
         ink([(-30, 650), (-26, 620), (-22, 605)], 0.0006, Body.scuff, lift: 0.0042); ink([(26, 640), (32, 625), (29, 612)], 0.0006, Body.scuff, lift: 0.0042)
         for s in [Float(-1), 1] {
             let inner: Line = [(46, 738), (54, 690), (41, 575), (49, 470), (58, 366)], outer: Line = [(61, 736), (69, 688), (55, 575), (64, 470), (75, 364)]
@@ -176,7 +164,7 @@ extension Body {
     }
 
     private func sweaterVest() {
-        let knit = rgb(124, 117, 109), dark = knit * 0.60
+        let knit = tint.cloth, dark = knit * 0.60
         shell(knit)
         patch([(-66, 734), (-60, 686), (-33, 626), (-0.5, 588)], [(66, 734), (60, 686), (33, 626), (0.5, 588)], 0.0022, knit * 0.92)
         for s in [Float(-1), 1] {
@@ -238,7 +226,7 @@ extension Body {
             ink(flip(s, [(14, 612), (24, 596), (28, 580)]), 0.0009, red * 0.55, lift: 0.0096)
             loose = nil
             // Little tears at the hem.
-            patch(flip(s, [(58, 548), (53, 531)]), flip(s, [(60, 548), (67, 531)]), 0.0014, Body.skirtDark, border: 0.8, columns: 4)
+            patch(flip(s, [(58, 548), (53, 531)]), flip(s, [(60, 548), (67, 531)]), 0.0014, tint.skirtDark, border: 0.8, columns: 4)
         }
         let k = fit((0, 634))
         attach(ball(on(k.0, k.1, 0.010), V3(0.0095, 0.0095, 0.007), color: red), to: chest, plain, line)
@@ -308,27 +296,30 @@ extension Body {
                 for e in [Float(-1), 1] { crease([p + side * e * 0.8, p + side * e, p + side * e * 1.25].map { $0 + away * 0.0012 }, 0.0009, Body.ink, to: upper) { _ in away } }
             }
         }
-        switch look {
+        switch style.top {
         case .blazer:
             // The jacket sleeve ends above the hoodie's cuff.
             attach(stack([(0.486, 0.0235, 0.026, 0.026), (0.488, 0.0272, 0.0300, 0.0300), (0.505, 0.0282, 0.0310, 0.0310), (0.520, 0.0270, 0.0300, 0.0300)], x: wrist.x, z: wrist.z - 0.001, color: tint.top), to: lower, plain, line)
             for y in [Float(0.496), 0.507] { attach(ball(V3(wrist.x + s * 0.0225, y, wrist.z - 0.021), V3(0.0036, 0.0036, 0.0036), color: rgb(196, 178, 122)), to: lower, plain, fine) }
-        case .buns, .ponytail:
+        case .cardigan, .vest, .sweater, .hoodie, .bomber, .track:
             attach(stack([(0.453, 0.0185, 0.021, 0.021), (0.455, 0.0232, 0.026, 0.026), (0.487, 0.0245, 0.0272, 0.0272), (0.490, 0.019, 0.021, 0.021)], x: wrist.x, z: wrist.z, color: tint.cuff), to: lower, plain, line)
             for i in 0..<14 {
                 let a = Float(i) / 14 * 2 * .pi
                 crease([ring(0.457, a, 0.0014), ring(0.470, a, 0.0022), ring(0.484, a, 0.0026)], 0.0007, tint.cuff * 0.62, to: lower) { V3($0.x - wrist.x, 0, $0.z - wrist.z) }
             }
-            if look == .buns { mend(0.60, 0.0365, s < 0 ? rgb(172, 146, 128) : rgb(158, 148, 138)) }
-        case .bob:
+            if style.top == .cardigan { mend(0.60, 0.0365, s < 0 ? rgb(172, 146, 128) : rgb(158, 148, 138)) }
+        case .scarf:
             if s > 0 { mend(0.42, 0.0335, rgb(146, 130, 122)) }
-        case .original: break
+        case .jersey, .duffle, .trench, .pinafore:
+            // A plain turned cuff.
+            attach(stack([(0.455, 0.0195, 0.022, 0.022), (0.457, 0.0252, 0.0282, 0.0282), (0.492, 0.0262, 0.0292, 0.0292), (0.494, 0.021, 0.023, 0.023)], x: wrist.x, z: wrist.z, color: style.top == .pinafore ? tint.top * 0.94 : tint.cuff), to: lower, plain, line)
+        default: break
         }
     }
 
     func dressLeg(_ s: Float, _ x: Float, _ thigh: SCNNode, _ shin: SCNNode) {
-        let sock = tint.sock!
-        if look == .bob {
+        let sock = tint.sock
+        if style.legs == .short {
             attach(shaded(stack([(0.062, 0.0178, 0.0212, 0.0212), (0.10, 0.0184, 0.0224, 0.0224), (0.150, 0.0230, 0.0258, 0.0322), (0.160, 0.0238, 0.0264, 0.0330), (0.1625, 0.0205, 0.023, 0.029)], x: x, z: -0.005, color: sock, segments: 36)) { p in 1.06 - 0.18 * smooth(0.006, 0.024, abs(p.x - x)) }, to: shin, plain, line)
         } else {
             // Loose socks, slumped into folds.
@@ -343,7 +334,7 @@ extension Body {
             for dx in [Float(-0.016), -0.008, 0, 0.008, 0.016] { crease([skin(0.162, dx), skin(0.155, dx), skin(0.148, dx)], 0.0007, sock * 0.6, to: shin) { _ in V3(0, 0, 1) } }
             for (y, d) in [(Float(0.121), Float(1)), (0.096, -1), (0.076, 1)] { crease([skin(y + 0.006 * d, -0.014), skin(y - 0.003, -0.002), skin(y + 0.002, 0.012)], 0.0011, sock * 0.62, to: shin) { _ in V3(0, 0, 1) } }
         }
-        if look == .buns && s < 0 {
+        if style.bandage && style.bottom == .skirt && s < 0 {
             // Bandage above the knee.
             let wrap = rgb(224, 217, 208)
             attach(stack([(0.262, 0.0265, 0.0310, 0.0310), (0.264, 0.0285, 0.0335, 0.0335), (0.296, 0.0300, 0.0358, 0.0358), (0.298, 0.0275, 0.0330, 0.0330)], x: x, z: -0.002, color: wrap, segments: 36), to: thigh, plain, line)
@@ -351,7 +342,7 @@ extension Body {
                 crease([-0.020, -0.010, 0, 0.010, 0.020].map { dx in V3(x + dx, mix(y0, y1, dx / 0.04 + 0.5), -0.002 + 0.0352 * sqrt(max(0, 1 - (dx / 0.0295) * (dx / 0.0295)))) }, 0.0008, Body.ink, to: thigh) { _ in V3(0, 0, 1) }
             }
         }
-        if look == .bob {
+        if style.plaster {
             for k in 0..<3 where s < 0 { let d = Float(k) * 0.005; crease([V3(x - 0.008 + d, 0.238, 0.0285), V3(x - 0.005 + d, 0.232, 0.0290), V3(x - 0.003 + d, 0.226, 0.0285)], 0.0008, rgb(150, 84, 78), to: thigh) { _ in V3(0, 0, 1) } }
         }
     }

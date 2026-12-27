@@ -1,7 +1,7 @@
 import Foundation
 
-/// The five characters from art/character-sheet.webp. They share one skeleton, so every move works for all of them.
-enum Look: String, CaseIterable {
+/// The five characters from art/character-sheet.webp. They share one skeleton, so every move works for all of them. A `Style` mixes their hair, clothes and nature.
+enum Look: String, Choice {
     case original, blazer, buns, bob, ponytail
 
     var label: String {
@@ -11,44 +11,6 @@ enum Look: String, CaseIterable {
         case .buns: "Space Buns"
         case .bob: "Choppy Bob"
         case .ponytail: "Side Ponytail"
-        }
-    }
-
-    // MARK: Colours
-
-    struct Tint {
-        var hair = rgb(96, 92, 85), hairDark = rgb(66, 62, 59), light = rgb(142, 138, 131)
-        var top = rgb(51, 52, 57), cuff = rgb(40, 40, 45), legs = rgb(70, 61, 58), sock: V3? = nil
-        var shoe = rgb(62, 55, 51), sole = rgb(48, 38, 36)
-    }
-    var tint: Tint {
-        switch self {
-        case .original: Tint()
-        case .blazer: Tint(hair: rgb(130, 70, 77), hairDark: rgb(90, 46, 55), light: rgb(188, 128, 128), top: rgb(52, 54, 61), cuff: rgb(98, 95, 94), legs: rgb(64, 60, 55), shoe: rgb(72, 60, 55), sole: rgb(56, 45, 42))
-        case .buns: Tint(hair: rgb(140, 122, 146), hairDark: rgb(98, 84, 106), light: rgb(184, 166, 196), top: rgb(142, 132, 123), cuff: rgb(130, 120, 112), legs: Body.skin, sock: rgb(150, 144, 137), shoe: rgb(98, 88, 87), sole: rgb(216, 210, 202))
-        case .bob: Tint(hair: rgb(160, 134, 136), hairDark: rgb(116, 94, 98), light: rgb(206, 184, 182), top: rgb(55, 57, 63), cuff: rgb(46, 47, 53), legs: Body.skin, sock: rgb(60, 62, 65), shoe: rgb(86, 70, 61), sole: rgb(64, 48, 42))
-        case .ponytail: Tint(hair: rgb(196, 184, 156), hairDark: rgb(142, 130, 108), light: rgb(228, 220, 198), top: rgb(208, 203, 194), cuff: rgb(196, 190, 181), legs: Body.skin, sock: rgb(190, 184, 176), shoe: rgb(72, 58, 53), sole: rgb(54, 42, 39))
-        }
-    }
-
-    // MARK: Face
-
-    enum Mouth { case flat, small, smirk, grin, frown }
-    struct FaceStyle {
-        var iris: [SIMD3<Double>] = [[112, 120, 137], [88, 95, 111], [64, 67, 80]]   // from the bottom up
-        var rim: SIMD3<Double> = [44, 42, 52]
-        var droop: CGFloat = 0      // how far the lids hang at rest
-        var brow: CGFloat = 0       // lifts the inner ends
-        var mouth = Mouth.flat
-        var plaster = false
-    }
-    var faceStyle: FaceStyle {
-        switch self {
-        case .original: FaceStyle()
-        case .blazer: FaceStyle(iris: [[134, 130, 120], [104, 100, 93], [72, 68, 66]], rim: [48, 42, 44], droop: 0.26, brow: 0.0022, mouth: .smirk)
-        case .buns: FaceStyle(iris: [[126, 116, 130], [97, 88, 100], [66, 60, 72]], rim: [46, 40, 50], droop: 0.06, brow: 0.0012, mouth: .small)
-        case .bob: FaceStyle(iris: [[134, 128, 128], [104, 98, 100], [72, 66, 70]], rim: [48, 42, 46], droop: 0.28, brow: 0.0028, mouth: .grin, plaster: true)
-        case .ponytail: FaceStyle(iris: [[128, 132, 118], [98, 102, 91], [66, 68, 64]], rim: [44, 44, 42], droop: 0.24, brow: -0.0016, mouth: .frown)
         }
     }
 

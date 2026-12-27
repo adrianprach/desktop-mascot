@@ -23,14 +23,16 @@ struct Pose {
     }
 }
 
-enum Mode: String { case idle, walk, held, fall, wave, stretch, spin, sulk, sleep, sit, chair, yawn, dance, routine, bow, think, hips, behind }
+enum Mode: String { case idle, walk, held, fall, wave, stretch, spin, sulk, sleep, sit, chair, yawn, dance, routine, bow, think, hips, behind, own }
 
 /// What she is doing and where. Positions are screen points; other lengths and speeds are in body heights.
 final class Mascot {
     let stage: Stage
-    private var lines: Look.Lines { stage.look.lines }
+    private var lines: Look.Lines { stage.style.nature.lines }
     var height: CGFloat = 280
     var chatty = true
+    /// Stays where she is while she is being customised.
+    var posing = false { didSet { if posing && ![.held, .fall].contains(mode) { enter(.idle) }; quiet = 0 } }
     private(set) var mode = Mode.idle
     private(set) var feet = CGPoint.zero
     private(set) var pats = 0
@@ -70,8 +72,12 @@ final class Mascot {
         if m != .yawn && !(m == .sleep && seated) { seated = m == .sit || m == .chair }
         mode = m; time = 0; spin = 0
     }
+    private var nature: Look { stage.style.nature }
+    private var tall: CGFloat { CGFloat(stage.style.height.scale) }
     /// How far her head has come down, in body heights.
-    var sunk: CGFloat { CGFloat(mix(0.30, 0.227, perch) * smooth(0, 1, seat)) }
+    var sunk: CGFloat { CGFloat(mix(0.30, 0.227, perch) * smooth(0, 1, seat)) * tall }
+    /// The middle of her head when she stands.
+    var brow: CGFloat { stage.body.brow }
     private var sitting: Mode { !seated ? .idle : onChair ? .chair : .sit }
     func say(_ lines: [String]) {
         guard chatty else { return }
@@ -82,11 +88,11 @@ final class Mascot {
 
     // MARK: Touch
 
-    func overHead(_ p: CGPoint) -> Bool { hypot(p.x - feet.x, p.y - feet.y - (Body.brow - sunk) * height) < 0.125 * height }
+    func overHead(_ p: CGPoint) -> Bool { hypot(p.x - feet.x, p.y - feet.y - (brow - sunk) * height) < 0.125 * height }
     func over(_ p: CGPoint) -> Bool {
-        let x = abs(p.x - feet.x) / height, y = (p.y - feet.y) / height
-        let hem = 0.33 - sunk
-        return overHead(p) || (y > 0 && y <= hem && x < 0.105) || (y > hem && y < 0.76 - sunk && x < 0.165)
+        let x = abs(p.x - feet.x) / height / tall, y = (p.y - feet.y) / height
+        let hem = 0.33 * tall - sunk
+        return overHead(p) || (y > 0 && y <= hem && x < 0.105) || (y > hem && y < 0.76 * tall - sunk && x < 0.165)
     }
     func press(_ p: CGPoint) { if over(p) { pressed = p } }
     func drag(_ p: CGPoint) {
@@ -122,14 +128,16 @@ final class Mascot {
     // MARK: Each frame
 
     /// Become another character: a small hop, and they say hello.
-    func become(_ look: Look) {
-        guard look != stage.look else { return }
-        stage.wear(look)
-        stage.body.show(face)
+    func become(_ look: Look) { become(look.style) }
+    func become(_ style: Style) {
+        guard style != stage.style else { return }
+        wear(style)
         guard mode != .held && mode != .fall else { return }
         quiet = 0; surprise = 0.3; fall = 1.3; enter(.fall)
         say(lines.hello)
     }
+    /// Change one thing about her on the spot, while she is being customised.
+    func wear(_ style: Style) { stage.wear(style); stage.body.show(face); quiet = 0 }
     func perform(_ m: Mode) { enter(m) }
     /// A request from the menu. She finishes falling or being carried first.
     func ask(_ m: Mode) {
@@ -158,6 +166,7 @@ final class Mascot {
         case 14: enter(.think)
         case 15: enter(.hips)
         case 16: enter(.behind)
+        case 19: enter(.own)
         case 17, 18: enter(.chair); if talk <= 0 && Int.random(in: 0..<3) == 0 { say(lines.chair) }
         case 6: if let r = borrow(true) { let q = quiet; perform(r); quiet = q } else { enter(.dance) }
         default:
@@ -191,17 +200,17 @@ final class Mascot {
         }
         switch mode {
         case .idle:
-            if time > nextMove && happy <= 0 { chooseNext() }
+            if time > nextMove && happy <= 0 && !posing { chooseNext() }
             nextLine -= dt
             if nextLine <= 0 { say(lines.idle); nextLine = .random(in: 120...260) }
             if time > 6 { pokes = 0 }
         case .walk:
-            let gap = goal - feet.x, step = CGFloat(0.34 * dt) * h
+            let gap = goal - feet.x, step = CGFloat(gait.speed * dt) * h
             if abs(gap) <= step { feet.x = goal; enter(.idle) } else { feet.x += gap > 0 ? step : -step }
         case .held:
             let k = CGFloat(1 - exp(-18 * dt))
             feet.x += (pointer.x - feet.x) * k
-            feet.y += (pointer.y - (Body.brow + 0.01) * h - feet.y) * k
+            feet.y += (pointer.y - (brow + 0.01) * h - feet.y) * k
         case .fall:
             fall -= 7 * dt
             feet.y += CGFloat(fall * dt) * h
@@ -219,6 +228,7 @@ final class Mascot {
             if time > 1.3 { enter(.idle) }
         case .sulk: if time > 6 { enter(.idle) }
         case .bow: if time > 2.6 { enter(.idle) }
+        case .own: if time > 5 { enter(.idle) }
         case .think, .hips, .behind: if time > 7 { enter(.idle) }
         case .sit, .chair:
             restFor -= dt; yawnIn -= dt
@@ -240,21 +250,35 @@ final class Mascot {
         }
     }
 
+    /// How she walks: pace in body heights a second, steps a second (in radians) and how far each leg swings. The three go together, or her feet slide.
+    private var gait: (speed: Float, steps: Float, reach: Float) {
+        switch nature {
+        case .original: (0.34, 5.0, 0.42)
+        case .blazer: (0.31, 4.3, 0.445)
+        case .buns: (0.27, 5.2, 0.32)
+        case .bob: (0.45, 5.9, 0.47)
+        case .ponytail: (0.38, 5.7, 0.41)
+        }
+    }
+    /// Hands resting on her hips where a pocket would be: swing, out, elbow, elbow out.
+    private static let pocket = SIMD4<Float>(-0.179, 0.270, 0.477, -0.695)
+    private static func set(_ t: inout Pose, _ i: Int, _ a: SIMD4<Float>) { t.armSwing[i] = a[0]; t.armOut[i] = a[1]; t.elbow[i] = a[2]; t.elbowOut[i] = a[3] }
+
     /// Arm angles for a hand resting in her lap: swing, out, elbow, elbow out.
-    private var lap: SIMD4<Float> { onChair && seated ? (stage.look.longTop ? [0.411, 0.064, 0.400, -0.722] : [0.373, 0.015, 0.397, -0.619]) : stage.look.longTop ? [0.38, -0.02, 0.20, -0.26] : [0.30, -0.04, 0.22, -0.26] }
+    private var lap: SIMD4<Float> { onChair && seated ? (stage.style.top.longTop ? [0.411, 0.064, 0.400, -0.722] : [0.373, 0.015, 0.397, -0.619]) : stage.style.top.longTop ? [0.38, -0.02, 0.20, -0.26] : [0.30, -0.04, 0.22, -0.26] }
     /// Dance beats a second.
     static let beat: Float = 1.9
 
     private func animate(_ dt: Float) {
         var t = Pose()
         let h = Float(height)
-        let dx = Float(pointer.x - feet.x) / h, dy = Float(pointer.y - feet.y) / h - Float(Body.brow - sunk)
+        let dx = Float(pointer.x - feet.x) / h, dy = Float(pointer.y - feet.y) / h - Float(brow - sunk)
         let breath = sin(clock * (mode == .sleep ? 1.4 : 2.2))
         var e = Expression()
         var k = 1 - exp(-9 * dt)
         t.armOut = SIMD2(repeating: 0.02 + breath * 0.012)
         t.lean = breath * 0.008
-        if !seated && [.idle, .wave, .sleep, .sulk, .yawn, .think, .hips, .behind].contains(mode) {
+        if !seated && [.idle, .wave, .sleep, .sulk, .yawn, .think, .hips, .behind, .own].contains(mode) {
             // At ease: weight on one leg and then the other, that knee straight and the other soft, arms loose at her sides.
             let w = tanh(3 * sin(clock * 0.21 + 0.8))
             t.tilt = 0.035 * w
@@ -263,29 +287,49 @@ final class Mascot {
             t.armSwing = SIMD2(0.02, 0.02) - 0.05 * soft
             t.armOut = SIMD2(repeating: -0.075 + breath * 0.010); t.elbow = SIMD2(repeating: 0.26) + 0.08 * soft
             t.lean -= 0.02
+            // Everyone stands her own way.
+            switch nature {
+            case .original: t.lean += 0.015; t.headPitch += 0.03
+            case .blazer: t.lean -= 0.045; t.tilt *= 1.25   // leaning back, all her weight on one leg
+            case .buns:
+                // Hands together in front of her.
+                for i in 0..<2 { Mascot.set(&t, i, [0.21, -0.17 + breath * 0.008, 0.18, -0.16]) }
+            case .bob: t.armOut += SIMD2(repeating: 0.03); t.lean += 0.05; t.roll += sin(clock * 2.2) * 0.012   // never quite still
+            case .ponytail: t.tilt *= 0.72; t.thigh *= 0.5; t.knee *= 0.5; t.elbow -= SIMD2(repeating: 0.12); t.lean -= 0.02   // straight as a ruler
+            }
         }
 
-        if [.idle, .wave, .sit, .chair, .think, .hips, .behind].contains(mode) {
+        if [.idle, .wave, .sit, .chair, .think, .hips, .behind, .own].contains(mode) {
             // Eyes first, then head, then shoulders follow the pointer.
             let turn = atan2(dx, 0.9)
             t.headYaw = max(-0.55, min(0.55, turn * 0.6)); t.yaw = max(-0.45, min(0.45, turn * 0.32))
             t.headYaw -= t.yaw * 0.4
             t.headPitch = max(-0.35, min(0.3, -dy * 0.35))
             t.headRoll = sin(clock * 0.7) * 0.03
+            if !seated { t.headPitch += nature == .original ? 0.04 : nature == .ponytail ? -0.04 : 0; t.headRoll += nature == .buns ? 0.05 : nature == .blazer ? -0.05 : 0 }
             e.gaze = SIMD2(Double((max(-1, min(1, dx * 1.4)) * 4).rounded() / 4), Double((max(-1, min(1, dy * 1.4)) * 4).rounded() / 4))
             t.roll = sin(clock * 0.8) * 0.008
         }
         switch mode {
         case .walk:
-            stride += dt * 5.0
+            let g = gait; stride += dt * g.steps
             let s = sin(stride), c = cos(stride)
             t.yaw = goal > feet.x ? 1.2 : -1.2
-            t.thigh = SIMD2(-s, s) * 0.42
+            t.thigh = SIMD2(-s, s) * g.reach
             t.knee = SIMD2(0.12 + 0.75 * max(0, c), 0.12 + 0.75 * max(0, -c))
             t.armSwing = SIMD2(s, -s) * 0.4
             t.elbow = SIMD2(repeating: 0.3)
             t.twist = s * 0.07; t.lean = 0.05
             t.headPitch = 0.06 + abs(c) * 0.03
+            switch nature {
+            case .original: break
+            case .blazer:   // strolling, hands on her hips
+                for i in 0..<2 { Mascot.set(&t, i, Mascot.pocket) }
+                t.wrist = SIMD2(repeating: 0.3); t.curl = SIMD2(repeating: 1.6); t.lean = -0.03; t.twist = s * 0.10; t.headPitch -= 0.04
+            case .buns: t.armSwing *= 0.45; t.elbow = SIMD2(repeating: 0.55); t.headRoll = s * 0.06; t.lean = 0.06   // small soft steps
+            case .bob: t.armSwing *= 1.7; t.elbow = SIMD2(repeating: 0.85); t.knee += SIMD2(repeating: 0.10); t.lean = 0.09; t.roll = s * 0.03; e.smile = 0.5   // half running already
+            case .ponytail: t.elbow = SIMD2(repeating: 0.14); t.lean = 0; t.twist = s * 0.03; t.headPitch = 0; t.armSwing *= 1.1   // marching
+            }
             k = 1 - exp(-16 * dt)
         case .held:
             let s = sin(clock * 7)
@@ -324,6 +368,13 @@ final class Mascot {
             restHands(&t); t.yaw = side * 0.5; t.headYaw -= side * 0.30; t.lean = 0.02 + breath * 0.008
             let kick = sin(clock * 2.1) * smooth(0.95, 1, seat) * max(0, sin(clock * 0.35))
             t.knee = SIMD2(max(0, kick), max(0, -kick)) * -0.42
+            switch nature {
+            case .original: t.lean += 0.05; t.headPitch += 0.05
+            case .blazer: t.lean -= 0.10; t.headRoll -= 0.06
+            case .buns: t.headRoll += 0.06
+            case .bob: let quick = sin(clock * 5) * smooth(0.95, 1, seat); t.knee = SIMD2(max(0, quick), max(0, -quick)) * -0.38; t.roll += sin(clock * 2.5) * 0.02
+            case .ponytail: t.knee = .zero; t.lean -= 0.02; t.headPitch -= 0.04
+            }
         case .bow:
             // A polite bow from the waist, hands together in front.
             let down = smooth(0.1, 0.8, time) * (1 - smooth(1.6, 2.4, time))
@@ -343,6 +394,33 @@ final class Mascot {
             // Hands behind her back, leaning over a little to look at you.
             t.armSwing = SIMD2(repeating: -0.433); t.armOut = SIMD2(repeating: -0.020); t.elbow = SIMD2(repeating: -0.090); t.elbowOut = SIMD2(repeating: -0.796)
             t.wrist = SIMD2(0.55, 0.75); t.curl = SIMD2(repeating: 1.5); t.lean = 0.10; t.headPitch -= 0.06; t.headRoll = 0.10 * sin(clock * 0.8); e.smile = max(e.smile, 0.4)
+        case .own:
+            let on = smooth(0, 0.5, time) * (1 - smooth(4.5, 5, time))
+            switch nature {
+            case .original:
+                // Nods off on her feet, then starts awake.
+                let nod = smooth(0.3, 3.0, time) * (1 - smooth(3.3, 3.45, time))
+                t.headPitch = 0.44 * nod; t.lean += 0.08 * nod; t.headRoll = 0.10 * nod; e.lid = nod > 0.45 ? 1 : 0; e.wide = time > 3.35 && time < 4.2 ? 1 : 0
+            case .blazer:
+                // One hand on her hip, the other flicks a lazy salute.
+                let flick = smooth(2.2, 2.5, time)
+                Mascot.set(&t, 1, Mascot.pocket); t.wrist[1] = 0.3; t.curl[1] = 1.6
+                Mascot.set(&t, 0, simd_mix([0.292, 1.143, 0.376, 2.391], [0.35, 1.30, 0.20, 1.55], SIMD4(repeating: flick)))
+                t.curl[0] = 0.5; t.headRoll = 0.10; t.lean -= 0.03; e.smile = 0.6
+            case .buns:
+                // Cheeks in her hands, swaying.
+                for i in 0..<2 { Mascot.set(&t, i, [0.464, -0.057, 2.306, 0.719]) }
+                t.curl = SIMD2(repeating: 0.6); t.roll = sin(clock * 2.4) * 0.045; t.headRoll = sin(clock * 2.4) * 0.10; e.smile = 1; e.happy = true
+            case .bob:
+                // Both arms up and bouncing.
+                let hop = abs(sin(time * 6.2))
+                t.armOut = SIMD2(repeating: 2.45 + 0.15 * hop); t.elbowOut = SIMD2(repeating: 0.25); t.elbow = SIMD2(repeating: 0.1); t.armSwing = .zero; t.curl = SIMD2(repeating: 2.4)
+                t.thigh = SIMD2(repeating: -0.30 * (1 - hop) * on); t.knee = SIMD2(repeating: 0.60 * (1 - hop) * on); t.tilt = 0; e.smile = 1; e.mouth = 0.5; k = 1 - exp(-16 * dt)
+            case .ponytail:
+                // Arms crossed, tapping one foot.
+                Mascot.set(&t, 0, [0.492, 0.051, 0.437, -1.402]); Mascot.set(&t, 1, [0.347, 0.046, 0.395, -1.385])
+                t.curl = SIMD2(repeating: 1.4); t.headPitch -= 0.05; t.lean = -0.03; t.tilt = 0.03; t.thigh = .zero; t.knee = SIMD2(0, 0.10 * max(0, sin(time * 9)))
+            }
         case .yawn:
             // Breathe in slowly, hand up to her mouth, then let it all go.
             let up = smooth(0.15, 1.0, time) * (1 - smooth(2.3, 3.0, time)), open = smooth(0.55, 1.2, time) * (1 - smooth(2.0, 2.5, time))
@@ -448,7 +526,7 @@ final class Mascot {
         for i in 0..<2 {
             let side: Float = i == 0 ? -1 : 1, out = pose.armOut[i] + crouch * 0.4
             s.limbs[i] = turned(-pose.armSwing[i], 0, side * out)
-            if b.look.supple { s.collar[i] = simd_quatf(angle: side * 0.38 * smooth(0.4, 2.6, out), axis: V3(0, 0, 1)) }   // shoulders rise with raised arms
+            s.collar[i] = simd_quatf(angle: side * 0.38 * smooth(0.4, 2.6, out), axis: V3(0, 0, 1))   // shoulders rise with raised arms
             s.limbs[2 + i] = turned(-pose.elbow[i], 0, side * pose.elbowOut[i])
             s.limbs[4 + i] = simd_quatf(angle: side * pose.palm[i], axis: V3(0, 1, 0)) * turned(-pose.lift[i], 0, side * pose.wrist[i])
             let inward = -side * 0.022 * (1 - sit)   // ankles a little closer than hips
@@ -467,9 +545,9 @@ final class Mascot {
         }
         b.hold(s, grounded: mode != .held && mode != .fall && sit * floor < 0.3)
         b.setFingers(s.fingers)
-        b.root.simdPosition *= Body.grown
+        b.root.simdPosition *= b.size
         b.setSkirt(skirt, lap: sit * floor, chair: onSeat)
-        stage.chair.place(here: chairIn, sit: sit, yaw: side * 0.5)
+        stage.chair.place(here: chairIn, sit: sit, yaw: side * 0.5, size: b.size)
         b.setHair(trail.locks); b.setTie(trail.tie)
         stage.shadow.simdPosition = V3(joining > 0 ? b.root.simdPosition.x * joining : 0, -Float(feet.y - area.minY) / Float(height) - 0.036, -0.6)
         stage.shadow.opacity = CGFloat(max(0, 1 - Float(feet.y - area.minY) / Float(height) * 1.4))
