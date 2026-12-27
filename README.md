@@ -1,0 +1,68 @@
+# Desktop Mascot
+
+A little 3D anime companion who lives on your Mac desktop. She walks along the bottom of the screen, sits down, dances, dozes off, and reacts when you pat her or pick her up.
+
+![Desktop Mascot demo: she walks in, shows her moves, tries on outfits, and is joined by four more characters](docs/demo.gif)
+
+[Watch it in full quality](docs/demo.mp4)
+
+## What she can do
+
+- **Move around freely.** She floats above your other windows, and only her body catches clicks.
+- **React to you.** Stroke her head, poke her, or drag her somewhere else and let go.
+- **Keep herself busy.** She waves, stretches, spins, thinks, yawns, kneels, dances, and brings out a chair to sit on.
+- **Change her look.** Mix 17 haircuts, 7 fringe settings and 18 tie settings with 15 tops, patterns, hats, glasses, scarves, shoes and colours.
+- **Save your favourites.** There are 14 ready-made looks, or press Surprise Me and save the result as a preset.
+
+## Try it
+
+You need macOS 14 or later and Apple's command line tools (`xcode-select --install`).
+
+```bash
+git clone https://github.com/adrianprach/desktop-mascot.git
+cd desktop-mascot
+./mac/build.sh
+open "mac/Desktop Mascot.app"
+```
+
+The build also runs the checks, so it takes a little while. Right-click her, or use the menu bar icon, for the menu.
+
+## How it is made
+
+| Part | Technology |
+| --- | --- |
+| App and floating window | Swift, AppKit |
+| 3D character | SceneKit, with every mesh generated in code instead of loaded from a model file |
+| Anime look | Custom shader modifiers for toon shading and glossy hair, plus inverted-hull outlines |
+| Movement | A jointed skeleton with skinning, blended poses, and springs for hair, ties and scarves |
+| Customise window | SwiftUI, with presets kept in the app's settings |
+| Checks | A Swift test program that drives the real window, run once per starting character |
+| Comparing with reference art | Python and OpenCV |
+| First prototype | Clay Engine and TypeScript, with flat drawings |
+| Demo video | [fframes](https://github.com/dmtrKovalenko/fframes) (Rust), with footage filmed from the app itself; FFmpeg for the GIF |
+
+### Where things are
+
+- `mac/Sources`: the character. `Body`, `Hair`, `Salon`, `Outfit` and `Wardrobe` build her, `Mascot` decides what she does, `Swing` and `Skin` make her move smoothly.
+- `mac/App`: the menu and the customise window.
+- `mac/Tests`: the checks.
+- `demo`: the video above.
+- `main.ts` and `src`: the first Clay version.
+
+### Making the demo again
+
+This needs FFmpeg, Rust, and the libraries fframes lists in its own README.
+
+```bash
+./demo/record/record.sh
+cd demo && cargo run --release -- render -o ../docs/demo.mp4
+```
+
+## Dances
+
+Her own little dance is built in. She can also play MMD motion files (`.vmd`) that you already have, for the dances listed in `mac/Sources/Motion.swift`. No motion files are included here, because their authors do not allow passing them on. Please follow each author's terms.
+
+## Credits
+
+- Demo lettering: [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic), SIL Open Font License 1.1.
+- Built with help from [Claude Code](https://claude.com/claude-code).

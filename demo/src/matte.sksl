@@ -1,0 +1,10 @@
+// A clip holds two pictures: her colours (already multiplied by the outline) above, the outline below.
+uniform float3 iResolution;
+uniform shader uClip;
+uniform float2 uSize;
+half4 main(float2 at) {
+    float2 p = at / iResolution.xy * float2(uSize.x, uSize.y * 0.5);
+    half a = uClip.eval(p + float2(0.0, uSize.y * 0.5)).g;
+    a = smoothstep(0.03, 0.97, a);
+    return half4(min(uClip.eval(p).rgb, half3(a)), a);
+}

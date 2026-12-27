@@ -49,3 +49,5 @@ Smooth joints (`Skin.swift`): everyone has a second spine joint (`waist`, `chest
 Chair and poses: `Chair.swift` is a little school chair in the scene, shown only while needed. Sitting on it has its own cloth shape (`Body.lapShape`, driven by the `chair` uniform; kneeling uses `lap`) and puts her thighs level on the cushion; `perch` is 1 for the chair and 0 for the floor and only changes while she stands. Left alone she takes the chair before nodding off. `bow`, `think`, `hips` and `behind` are standing poses; their arm angles were solved for a wrist position, so solve again instead of guessing if arm lengths change. `Pose.wrist` and `Pose.curl` turn and close the hands.
 
 Screen edges: the window must never straddle two screens, or macOS passes it back and forth and she flickers. `Floater.tick` keeps the panel inside one screen and slides `view` and `overlay` within it. `Body.hipLine` is the slight curve at her hips.
+
+Demo (`demo/`): an fframes video for the README. `demo/record/record.sh` films the app into `demo/clips` (not committed), then `cargo run --release -- render -o ../docs/demo.mp4`. Use only her built-in moves in it, never the borrowed dances.
