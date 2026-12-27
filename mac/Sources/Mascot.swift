@@ -46,6 +46,14 @@ final class Mascot {
     /// Only short ones when she starts by herself.
     var borrow: (_ short: Bool) -> Routine? = { _ in nil }
 
+    /// Time she is keeping, and the clock she goes by.
+    var countdown: Countdown?, now: () -> Date = { Date() }, shown = false
+    var onRing: () -> Void = {}
+    /// How she knows the time of day and the like, asked every few seconds. Nil when she is not to notice.
+    var senses: (() -> Senses)?
+    var memory = Memory(), late = false
+    private var senseIn: Float = 7, peek: Float = 0   // and how far she has lowered her newspaper to look at you
+
     private var clock: Float = 0, time: Float = 0, quiet: Float = 0, stride: Float = 0
     private var nextMove: Float = 4, nextLine: Float = 90, blink: Float = 2, talk: Float = 0
     private var happy: Float = 0, surprise: Float = 0, crouch: Float = 0, spin: Float = 0
@@ -83,8 +91,8 @@ final class Mascot {
     /// The middle of her head when she stands.
     var brow: CGFloat { stage.body.brow }
     private var sitting: Mode { !seated ? .idle : onChair ? .chair : .sit }
-    func say(_ lines: [String]) {
-        guard chatty else { return }
+    func say(_ lines: [String], always: Bool = false) {
+        guard chatty || always else { return }
         let line = lines.randomElement()!
         talk = min(1.6, 0.4 + Float(line.count) * 0.04)
         onSay(line)
@@ -148,7 +156,10 @@ final class Mascot {
         guard mode != .held && mode != .fall else { return }
         if h.seated && !(seated && onChair && seat >= 1) { enter(.chair); restFor = 30; yawnIn = 30; next = h } else { habit = h; enter(.habit) }
     }
-    func ask(_ h: Habit) { quiet = 0; perform(h) }
+    func ask(_ h: Habit) {
+        quiet = 0; perform(h)
+        if h == .clock && countdown == nil { say(["It's \(now().formatted(date: .omitted, time: .shortened))."], always: true) }
+    }
     /// A request from the menu. She finishes falling or being carried first.
     func ask(_ m: Mode) {
         guard mode != .held && mode != .fall else { return }
@@ -166,6 +177,8 @@ final class Mascot {
 
     private func chooseNext() {
         nextMove = 4 + Float.random(in: 0...7)
+        if late && Int.random(in: 0..<5) == 0 { enter(.yawn); return }
+        if countdown?.kind == .timer && Int.random(in: 0..<3) == 0 { perform(Habit.clock); return }
         if quiet > 300 { enter(.chair); yawnIn = 3; return }   // and then she nods off
         switch Int.random(in: 0..<30) {
         case 0: enter(.wave)
@@ -197,7 +210,10 @@ final class Mascot {
         }
         rubbed = max(0, rubbed - CGFloat(dt) * height * 0.25)
         pointer = p
-        move(dt)
+        if focusing { quiet = min(quiet, 60) }   // working is not being left alone
+        senseIn -= dt
+        if senseIn <= 0 { senseIn = 5; if let s = senses?() { notice(s) } }
+        move(dt); watch()
         animate(dt)
     }
 
@@ -211,9 +227,10 @@ final class Mascot {
         }
         switch mode {
         case .idle:
+            if focusing && time > 1.5 && happy <= 0 && !posing { perform(Habit.study); return }
             if time > nextMove && happy <= 0 && !posing { chooseNext() }
             nextLine -= dt
-            if nextLine <= 0 { say(lines.idle); nextLine = .random(in: 120...260) }
+            if nextLine <= 0 && !focusing { say(lines.idle); nextLine = .random(in: 120...260) }
             if time > 6 { pokes = 0 }
         case .walk:
             let gap = goal - feet.x, step = CGFloat(gait.speed * dt) * h
@@ -240,10 +257,11 @@ final class Mascot {
         case .sulk: if time > 6 { enter(.idle) }
         case .bow: if time > 2.6 { enter(.idle) }
         case .own: if time > 5 { enter(.idle) }
-        case .habit: if time > habit.length { enter(sitting) }
+        case .habit: if time > habit.length && !(habit == .clock && lastMoments) { if focusing && habit.desk { perform(studying) } else { enter(sitting) } }
         case .think, .hips, .behind: if time > 7 { enter(.idle) }
         case .sit, .chair:
             if let h = next { if seat >= 1 { perform(h) }; return }
+            if focusing && time > 2 && happy <= 0 { perform(Habit.study); return }
             restFor -= dt; yawnIn -= dt; if onChair { habitIn -= dt }
             if habitIn <= 0 && onChair && seat >= 1 && happy <= 0 && quiet < 300 && restFor > 1 { habitIn = .random(in: 8...16); perform(Habit.allCases.filter(\.seated).randomElement()!); return }
             if happy > 0 { restFor = max(restFor, 3) }
@@ -286,7 +304,8 @@ final class Mascot {
 
     private func animate(_ dt: Float) {
         var t = Pose()
-        let h = Float(height)
+        let h = Float(height), near = hypot(pointer.x - feet.x, pointer.y - feet.y - (brow - sunk) * height) < 0.62 * height
+        peek = max(0, min(1, peek + (near ? 3 : -1.5) * dt))
         let dx = Float(pointer.x - feet.x) / h, dy = Float(pointer.y - feet.y) / h - Float(brow - sunk)
         let breath = sin(clock * (mode == .sleep ? 1.4 : 2.2))
         var e = Expression()
@@ -446,8 +465,9 @@ final class Mascot {
             }
         case .habit:
             if habit.seated { restHands(&t); t.lean = 0.02 + breath * 0.008 }
-            habit.shape(&t, &e, time: time, clock: clock)
+            habit.shape(&t, &e, time: time, clock: clock, peek: smooth(0, 1, peek))
             if habit.seated { t.yaw = side * 0.5; t.headYaw -= side * 0.18 }
+            if habit == .paper && peek > 0.5 { t.headYaw = max(-0.5, min(0.5, atan2(dx, 0.9) * 0.6)) - side * 0.3; e.gaze = SIMD2(Double((max(-1, min(1, dx * 1.4)) * 4).rounded() / 4), Double((max(-1, min(1, dy * 1.4)) * 4).rounded() / 4)) }
         case .yawn:
             // Breathe in slowly, hand up to her mouth, then let it all go.
             let up = smooth(0.15, 1.0, time) * (1 - smooth(2.3, 3.0, time)), open = smooth(0.55, 1.2, time) * (1 - smooth(2.0, 2.5, time))
@@ -569,6 +589,11 @@ final class Mascot {
         var skirt = V3(-sin(thigh[0]) * push, -sin(thigh[1]) * push, trail.locks[5].x * 0.25)
         s.skirt = skirt; s.fingers = Stance.easy(1 - 0.6 * sit)
         for i in 0..<2 { for f in 0..<4 { s.fingers[i * 6 + f] *= pose.curl[i] * (f == 0 ? 1 - pose.point[i] : 1) } }
+        // Pointing out of a fist: the thumb lies over the closed fingers, so the raised one is plainly her index finger.
+        for i in 0..<2 {
+            let fold = pose.point[i] * smooth(2.8, 3.5, pose.curl[i]), side: Float = i == 0 ? -1 : 1; if fold <= 0 { continue }
+            for (k, turn) in Habit.thumb.enumerated() { s.fingers[i * 6 + 4 + k] = simd_mix(s.fingers[i * 6 + 4 + k], turned(turn.x, side * turn.y, side * turn.z).vector, SIMD4(repeating: fold)) }
+        }
         if let routine, joining > 0 {
             s = s.mixed(routine.at(step), smooth(0, 1, joining))
             skirt = s.skirt + V3(0, 0, trail.locks[5].x * 0.25 * joining)
@@ -578,6 +603,7 @@ final class Mascot {
         b.root.simdPosition *= b.size
         b.setSkirt(skirt, lap: sit * floor, chair: onSeat)
         stage.chair.place(here: chairIn, sit: sit, yaw: side * 0.5, size: b.size)
+        stage.props.dial = countdown.map { Float($0.left(now()) / $0.length) }; stage.props.now = now()
         stage.props.place(mode == .habit ? habit : nil, body: b, time: time, clock: clock, yaw: habit.seated ? side * 0.5 : yaw, dt: frameTime)
         b.setHair(trail.locks); b.setTie(trail.tie)
         stage.shadow.simdPosition = V3(joining > 0 ? b.root.simdPosition.x * joining : 0, -Float(feet.y - area.minY) / Float(height) - 0.036, -0.6)

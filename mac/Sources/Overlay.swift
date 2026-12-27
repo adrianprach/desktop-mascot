@@ -9,6 +9,8 @@ final class Overlay: NSView {
     private let font = NSFont(name: "HiraginoSans-W6", size: 13) ?? .boldSystemFont(ofSize: 13)
     private let ink = NSColor(srgbRed: 0.2, green: 0.17, blue: 0.2, alpha: 1)
     private(set) var line = ""
+    private let badge = CAShapeLayer(), digits = CATextLayer()
+    private(set) var time: String?
 
     init() {
         super.init(frame: .zero)
@@ -18,6 +20,8 @@ final class Overlay: NSView {
         bubble.lineWidth = 1.5; bubble.opacity = 0
         text.isWrapped = true; text.alignmentMode = .center
         bubble.addSublayer(text)
+        badge.lineWidth = 1.5; badge.strokeColor = bubble.strokeColor; badge.isHidden = true
+        digits.alignmentMode = .center; badge.addSublayer(digits); layer!.addSublayer(badge)
         layer!.addSublayer(bubble)
     }
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -50,6 +54,25 @@ final class Overlay: NSView {
         let low = max(half, visible.lowerBound + half), high = min(bounds.width - half, visible.upperBound - half)
         let p = CGPoint(x: (low < high ? min(max(head.x, low), high) : head.x).rounded(), y: (head.y + size.height / 2 + 10).rounded())
         if p != bubble.position { quietly { bubble.position = p } }
+    }
+    /// The time left on a countdown, on a little badge beside her.
+    func count(_ words: String?, _ kind: Countdown.Kind?, beside head: CGPoint, by gap: CGFloat, visible: ClosedRange<CGFloat>) {
+        if words != time {
+            time = words
+            quietly {
+                badge.isHidden = words == nil
+                guard let words else { return }
+                let t = NSAttributedString(string: words, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .bold), .foregroundColor: NSColor.white]), s = t.size()
+                badge.fillColor = kind == .rest ? CGColor(srgbRed: 0.27, green: 0.47, blue: 0.38, alpha: 1) : kind == .focus ? CGColor(srgbRed: 0.29, green: 0.36, blue: 0.55, alpha: 1) : CGColor(srgbRed: 0.62, green: 0.16, blue: 0.23, alpha: 1)
+                badge.bounds = CGRect(x: 0, y: 0, width: ceil(s.width) + 18, height: ceil(s.height) + 7)
+                badge.path = CGPath(roundedRect: badge.bounds, cornerWidth: badge.bounds.height / 2, cornerHeight: badge.bounds.height / 2, transform: nil)
+                digits.contentsScale = scale; digits.string = t; digits.frame = CGRect(x: 0, y: 3.5, width: badge.bounds.width, height: ceil(s.height))
+            }
+        }
+        guard words != nil else { return }
+        let half = badge.bounds.width / 2, right = head.x + gap + half, side: CGFloat = right + half + 2 > min(visible.upperBound, bounds.width) ? -1 : 1
+        let p = CGPoint(x: (head.x + side * (gap + half)).rounded(), y: head.y.rounded())
+        if p != badge.position { quietly { badge.position = p } }
     }
     /// Show something that drifts away and removes itself.
     private func drift(_ l: CALayer, by d: CGPoint, time: Double, delay: Double = 0, grow: CGFloat = 1, turn: CGFloat = 0) {

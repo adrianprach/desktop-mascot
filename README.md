@@ -2,7 +2,7 @@
 
 A little 3D anime companion who lives on your Mac desktop. She walks along the bottom of the screen, sits down, dances, dozes off, and reacts when you pat her or pick her up.
 
-![openwaifu demo: she walks in, shows her moves, tries on outfits, and is joined by four more characters](docs/demo.gif)
+![openwaifu demo: she walks in, shows her moves and little habits, tries on outfits, then Pip, Mira and the others join her](docs/demo.gif)
 
 [Watch it in full quality](docs/demo.mp4)
 
@@ -10,7 +10,9 @@ A little 3D anime companion who lives on your Mac desktop. She walks along the b
 
 - **Move around freely.** She floats above your other windows, and only her body catches clicks.
 - **React to you.** Stroke her head, poke her, or drag her somewhere else and let go.
-- **Keep herself busy.** She waves, stretches, spins, thinks, yawns, kneels, dances, and brings out a chair to sit on. Between those come 18 little habits, like twirling her hair, checking her phone, warming her hands on a can, or daydreaming at a desk.
+- **Keep herself busy.** She waves, stretches, spins, thinks, yawns, kneels, dances, and brings out a chair to sit on. Between those come 21 little habits, like reading a newspaper, twirling her hair, checking her phone, warming her hands on a can, or daydreaming at a desk.
+- **Keep time for you.** Set a timer and she holds up a clock and waves when it is done. In focus sessions she studies at her desk for 25 minutes, then calls a 5 minute break.
+- **Notice your day.** She says good morning, tells you when it is late, asks for the charger, and welcomes you back. She only looks at the time, the battery and how long the Mac has been idle, and nothing is stored or sent. Turn it off with Notice My Day in her menu.
 - **Change her look.** Mix 17 haircuts, 7 fringe settings and 18 tie settings with 15 tops, patterns, hats, glasses, scarves, shoes and colours.
 - **Save your favourites.** There are 16 ready-made looks, or press Surprise Me and save the result as a preset.
 

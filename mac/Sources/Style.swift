@@ -203,8 +203,8 @@ final class Closet {
     private static let outfits: [Preset] = {
         func make(_ name: String, _ look: Look, _ change: (inout Style) -> Void) -> Preset { var s = look.style; s.wornHem = false; s.bandage = false; change(&s); return Preset(name: name, style: s) }
         return [
-            // The user's own request: blonde and smug, with hair and clothes designed here.
-            make("Mira", .pip) { $0.hair = .lob; $0.fringe = .side; $0.tied = .sideBraid; $0.hairColour = .gold; $0.eyeColour = .violet; $0.top = .hoodie; $0.topColour = .lilac; $0.skirtColour = .charcoal; $0.bottomPattern = .plain; $0.legs = .tights; $0.legColour = .charcoal; $0.shoes = .boots; $0.shoeColour = .plum; $0.headwear = .beret; $0.extraColour = .wine; $0.height = .medium },
+            // The user's own request: blonde and smug. The look is the one the user settled on in the customise window.
+            make("Mira", .pip) { $0.hair = .mullet; $0.fringe = .side; $0.hairColour = .gold; $0.eyes = .sharp; $0.eyeColour = .violet; $0.brows = .level; $0.top = .vest; $0.topColour = .sky; $0.skirtColour = .charcoal; $0.bottomPattern = .plain; $0.legs = .tights; $0.legColour = .charcoal; $0.shoes = .boots; $0.shoeColour = .plum; $0.headwear = .none; $0.extraColour = .wine },
             make("Lazy Sunday", .bob) { $0.top = .hoodie; $0.topColour = .sky; $0.bottom = .trousers; $0.skirtColour = .grey; $0.shoes = .canvas },
             make("Winter Walk", .original) { $0.top = .duffle; $0.topColour = .original; $0.scarf = true; $0.headwear = .beanie; $0.extraColour = .wine; $0.shoes = .boots },
             make("Rainy Trench", .blazer) { $0.top = .trench; $0.topColour = .original; $0.bottom = .trousers; $0.skirtColour = .charcoal; $0.headwear = .beret; $0.extraColour = .wine },

@@ -5,6 +5,7 @@ import simd
 enum Habit: String, CaseIterable {
     case sigh, tilt, twirl, fiddle, phone, lean, examine, turn, stare, can, shiver, nails
     case reach, prop, pen, steeple, trace, rest
+    case paper, study, clock
     var label: String {
         switch self {
         case .sigh: "Sigh"
@@ -25,15 +26,20 @@ enum Habit: String, CaseIterable {
         case .steeple: "Press Her Fingertips"
         case .trace: "Trace the Desk"
         case .rest: "Slump on the Desk"
+        case .paper: "Read the Newspaper"
+        case .study: "Study"
+        case .clock: "Show the Clock"
         }
     }
-    var seated: Bool { [.reach, .prop, .pen, .steeple, .trace, .rest].contains(self) }
-    var desk: Bool { seated && self != .reach }
+    var seated: Bool { [.reach, .prop, .pen, .steeple, .trace, .rest, .paper, .study].contains(self) }
+    var desk: Bool { seated && self != .reach && self != .paper }
     var length: Float {
         switch self {
         case .sigh: 4.2
         case .tilt, .lean: 4.5
         case .reach: 4
+        case .paper: 18
+        case .study: 24
         case .phone, .rest, .prop: 11
         case .stare, .can, .pen: 9
         default: 7
@@ -49,6 +55,11 @@ enum Habit: String, CaseIterable {
         "fiddle": [[0.248, 0.431, 0.890, -1.569, -1.330, 1.000, -0.755, 2.200], [0.220, 0.469, 0.757, -1.628, -1.227, 1.000, -0.591, 2.200]],
         "nails": [[0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000], [0.354, 0.564, 1.833, -0.341, 0.958, 0.507, -0.487, 1.000]],
         "pen": [[1.141, 0.004, 1.435, -1.070, -1.243, 1.000, -1.000, 1.900], [1.183, 0.216, 0.271, -0.307, -1.524, 0.017, 0.291, 0.600]],
+        "paper": [[0.299, 0.528, 1.122, -0.065, 0.405, 0.757, -0.666, 1.100], [0.277, 0.539, 1.169, -0.047, 0.605, 0.524, -0.722, 1.100]],
+        "shut": [[0.468, 0.444, 0.976, -1.529, -0.986, 0.458, 0.235, 1.100], [0.462, 0.448, 0.984, -1.565, -1.007, 0.416, 0.235, 1.100]],
+        "low": [[0.433, 0.467, 0.575, -0.186, 0.016, 0.747, -0.470, 1.100], [0.423, 0.467, 0.594, -0.200, 0.028, 0.730, -0.447, 1.100]],
+        "clock": [[0.398, 0.400, 1.030, -1.710, -1.330, 0.447, 0.387, 1.000], [0.392, 0.384, 1.042, -1.727, -1.330, 0.431, 0.364, 1.000]],
+        "study": [[1.293, 0.009, 0.170, -0.712, -1.137, -0.182, 0.197, 1.700], [1.181, 0.320, 0.297, -0.140, -1.326, -0.016, 0.290, 0.600]],
         "phone": [[0.429, 0.543, 1.097, -0.817, 0.132, 0.625, -0.795, 1.000], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
         "prop": [[1.395, -0.233, 2.396, 0.818, 0.690, 0.130, 0.263, 1.400], [1.286, 0.008, 0.063, -0.723, -1.700, 0.035, 0.232, 0.600]],
         "reach": [[-0.043, 2.801, 0.004, 0.661, -0.123, 0.028, 0.333, 0.800], [-0.036, 2.900, 0.000, 0.481, -0.113, 0.020, 0.367, 0.800]],
@@ -62,8 +73,11 @@ enum Habit: String, CaseIterable {
         "wag": [[0.255, 0.471, 2.155, -0.064, -1.069, -0.088, 0.800, 3.600], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
     ]
 
+    /// The thumb's two joints, folded over a fist.
+    static let thumb = [V3(0.8, 0, -0.3), V3(0, 0, 0)]
+
     /// Her pose and face `time` seconds into it.
-    func shape(_ t: inout Pose, _ e: inout Expression, time: Float, clock: Float) {
+    func shape(_ t: inout Pose, _ e: inout Expression, time: Float, clock: Float, peek: Float = 0) {
         func take(_ i: Int, _ name: String, _ other: String? = nil, _ mix: Float = 0) {
             guard var a = Habit.arms[name]?[i] else { return }
             if let other, let b = Habit.arms[other]?[i] { a += (b - a) * mix }
@@ -71,7 +85,7 @@ enum Habit: String, CaseIterable {
         }
         func both(_ name: String) { take(0, name); take(1, name) }
         func during(_ a: Float, _ b: Float, _ soft: Float = 0.5) -> Float { smooth(a, a + soft, time) * (1 - smooth(b, b + soft, time)) }
-        if ![.tilt, .lean].contains(self) { t.headYaw = 0; t.headPitch = 0; t.yaw *= 0.4; e.gaze = .zero }
+        if ![.tilt, .lean, .clock].contains(self) { t.headYaw = 0; t.headPitch = 0; t.yaw *= 0.4; e.gaze = .zero }
         switch self {
         case .sigh:
             // A breath in, then everything drops.
@@ -135,6 +149,20 @@ enum Habit: String, CaseIterable {
             t.lean = 0.20; t.headPitch = 0.30; e.gaze = SIMD2(-0.25, -1)
         case .rest:
             both("rest"); t.lean = 1.00 + sin(clock * 1.5) * 0.008; t.headPitch = -0.24; t.headRoll = 0.10; e.gaze = SIMD2(0, 0.25); e.lid = clock.truncatingRemainder(dividingBy: 6) < 2.2 ? 1 : 0
+        case .paper:
+            // Reading along the lines, now and then folding the paper in to turn a page, and lowering it to look at you.
+            let turn = [Float(5), 11.5].reduce(0) { $0 + smooth($1, $1 + 0.7, time) * (1 - smooth($1 + 0.9, $1 + 1.7, time)) }
+            for i in 0..<2 { if peek > 0.01 { take(i, "paper", "low", peek) } else { take(i, "paper", "shut", turn) } }
+            t.lean = 0.02; t.headPitch = 0.16 * (1 - peek) - 0.02; t.headRoll = 0.03 * sin(clock * 0.6)
+            let line = (clock * 0.5).truncatingRemainder(dividingBy: 1); e.gaze = SIMD2(line < 0.33 ? -0.5 : line < 0.66 ? 0 : 0.5, -0.75)
+            e.smile = peek > 0.5 ? 0.5 : 0
+        case .study:
+            both("study"); let across = (clock / 4).truncatingRemainder(dividingBy: 1), pause = clock.truncatingRemainder(dividingBy: 13) > 10.5
+            if !pause { t.elbowOut[0] += (across - 0.5) * 0.16 + sin(clock * 15) * 0.012; t.elbow[0] += sin(clock * 19) * 0.012 }
+            t.lean = 0.27; t.headPitch = pause ? 0.02 : 0.24; t.headRoll = pause ? -0.08 : 0.05; e.gaze = pause ? SIMD2(0.5, 0.75) : SIMD2(0.25, -1)
+        case .clock:
+            both("clock"); let tick = powf(max(0, sin(clock * .pi)), 12)
+            t.headRoll = 0.10 + tick * 0.03; t.headPitch += 0.04; e.smile = 0.5
         }
     }
 }
@@ -144,9 +172,13 @@ final class Props {
     let node = SCNNode()
     /// Height of the desk, in body heights.
     static let top: Float = 0.366
-    private let phone = SCNNode(), can = SCNNode(), marble = SCNNode(), pen = SCNNode(), desk = SCNNode(), book = SCNNode()
-    private var here: [Float] = [0, 0, 0, 0, 0, 0]
-    var items: [SCNNode] { [phone, can, marble, pen, desk, book] }
+    private let phone = SCNNode(), can = SCNNode(), marble = SCNNode(), pen = SCNNode(), desk = SCNNode(), book = SCNNode(), paper = SCNNode(), watch = SCNNode()
+    private var here: [Float] = [0, 0, 0, 0, 0, 0, 0, 0]
+    var items: [SCNNode] { [phone, can, marble, pen, desk, book, paper, watch] }
+    /// What the clock shows: how much of a countdown is left, or the time of day.
+    var dial: Float?, now = Date()
+    private var drawn = -1
+    private let wings = [SCNNode(), SCNNode()], face = SCNNode(geometry: SCNPlane(width: 0.080, height: 0.080))
     var showing: Int { items.filter { !$0.isHidden }.count }
     init() {
         func add(_ m: Mesh, _ n: SCNNode, _ width: Float = 0.0014) {
@@ -169,9 +201,32 @@ final class Props {
         }
         add(m, desk, 0.0019)
         m = Mesh(); m.box(V3(0.048, Props.top + 0.0025, 0.212), V3(0.062, 0.0025, 0.046), rgb(244, 240, 230)); m.box(V3(0.048, Props.top + 0.0052, 0.212), V3(0.0012, 0.0008, 0.046), rgb(170, 160, 160)); add(m, book, 0.0011)
+        // Two leaves joined at the fold. Each runs from the fold (x = 0) to the edge she holds.
+        for (i, wing) in wings.enumerated() {
+            m = Mesh(); m.box(V3(Props.leaf / 2, 0, 0), V3(Props.leaf / 2, 0.100, 0.0016), rgb(236, 230, 216))
+            for mat in [Body.toon(""), Body.outline("", width: 0.0014)] { let g = m.geometry(origin: .zero, outline: mat.cullMode == .front); g.materials = [mat]; wing.addChildNode(SCNNode(geometry: g)) }
+            for inside in [false, true] {
+                let page = SCNNode(geometry: SCNPlane(width: CGFloat(Props.leaf) - 0.006, height: 0.192)), out: Float = (i == 1) == inside ? -1 : 1
+                page.geometry!.materials = [Props.print(Press.page(front: i == 1 && !inside, back: i == 0 && !inside))]
+                page.simdPosition = V3(Props.leaf / 2, 0, out * 0.0022); page.simdOrientation = simd_quatf(angle: out > 0 ? 0 : .pi, axis: V3(0, 1, 0)); wing.addChildNode(page)
+            }
+            paper.addChildNode(wing)
+        }
+        paper.isHidden = true; node.addChildNode(paper)
+        // A round alarm clock with two bells.
+        let shell = rgb(182, 62, 70), brass = rgb(214, 178, 104)
+        m = skinRings([(-0.016, 0.034), (-0.014, 0.042), (0.012, 0.047), (0.016, 0.046), (0.0165, 0.041)].map { (z: Float, r: Float) in Ring(c: V3(0, 0, z), side: V3(1, 0, 0), out: V3(0, 1, 0), w: r, front: r, back: r, color: shell) }, segments: 40)
+        for s in [Float(-1), 1] { m.add(ball(V3(s * 0.027, 0.049, 0), V3(0.017, 0.012, 0.014), color: brass)); m.add(ball(V3(s * 0.027, -0.047, 0), V3(0.006, 0.009, 0.006), color: brass)) }
+        m.add(ball(V3(0, 0.058, 0), V3(0.005, 0.009, 0.005), color: brass)); add(m, watch)
+        face.simdPosition = V3(0, 0, 0.0175); watch.addChildNode(face)
+    }
+    /// How wide one leaf of the newspaper is, and how far from the fold she holds it.
+    static let leaf: Float = 0.148, grip: Float = 0.136
+    private static func print(_ image: CGImage) -> SCNMaterial {
+        let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = image; m.diffuse.mipFilter = .linear; m.diffuse.maxAnisotropy = 8; return m
     }
     func place(_ habit: Habit?, body b: Body, time: Float, clock: Float, yaw: Float, dt: Float) {
-        let want: [Bool] = [habit == .phone, habit == .can, habit == .turn || habit == .examine, habit == .pen, habit?.desk ?? false, habit == .pen]
+        let want: [Bool] = [habit == .phone, habit == .can, habit == .turn || habit == .examine, habit == .pen || habit == .study, habit?.desk ?? false, habit == .pen || habit == .study, habit == .paper, habit == .clock]
         for (i, n) in items.enumerated() {
             here[i] = max(0, min(1, here[i] + (want[i] ? 3 : -5) * dt)); n.isHidden = here[i] <= 0
             let g = here[i] >= 1 ? 1 : 1 + 2.7 * powf(here[i] - 1, 3) + 1.7 * powf(here[i] - 1, 2); n.simdScale = V3(repeating: max(0.01, g) * b.size)
@@ -191,7 +246,25 @@ final class Props {
             marble.simdPosition = habit == .examine ? spot(0, V3(-0.014, -0.094, 0.014)) : (spot(0, V3(-0.010, -0.090, 0.010)) + spot(1, V3(-0.010, -0.090, 0.010))) / 2
             marble.simdOrientation = simd_quatf(angle: sin(clock * 1.3) * 0.5, axis: V3(0, 0, 1))
         }
-        if !pen.isHidden { pen.simdPosition = spot(0, V3(-0.012, -0.088, 0.014)); pen.simdOrientation = b.hand[0].simdWorldOrientation * simd_quatf(angle: .pi, axis: V3(1, 0, 0)) }
+        if !paper.isHidden {
+            // The fold sits wherever the leaves reach from her two hands, so bringing her hands together closes the paper.
+            let held = [spot(0, V3(-0.014, -0.070, 0.012)), spot(1, V3(-0.014, -0.070, 0.012))], size = paper.simdScale.x
+            var across = held[1] - held[0]; let gap = max(0.001, simd_length(across)); across /= gap
+            let level = simd_normalize(cross(across, V3(0, 1, 0))), up = simd_normalize(simd_quatf(angle: 0.20, axis: across).act(cross(level, across))), ahead = cross(across, up)
+            let reach = Props.grip * size, fold = (held[0] + held[1]) / 2 + ahead * sqrt(max(0, reach * reach - gap * gap / 4)) + up * 0.026 * size
+            paper.simdPosition = fold; paper.simdOrientation = simd_quatf(angle: 0, axis: V3(0, 1, 0))
+            for (i, wing) in wings.enumerated() { let x = simd_normalize(held[i] + up * 0.026 * size - fold), z = simd_normalize(cross(x, up)); wing.simdOrientation = simd_quatf(simd_float3x3(x, cross(z, x), z)) }
+        }
+        if !watch.isHidden {
+            watch.simdPosition = (spot(0, V3(-0.012, -0.050, 0)) + spot(1, V3(-0.012, -0.050, 0))) / 2; watch.simdOrientation = q * simd_quatf(angle: -0.12, axis: V3(1, 0, 0))
+            let time = Calendar.current.dateComponents([.hour, .minute], from: now), minute = time.hour! % 12 * 60 + time.minute!
+            let want = dial.map { 10000 + Int(($0 * 240).rounded(.up)) } ?? minute
+            if want != drawn { drawn = want; face.geometry!.materials = [Props.print(Press.dial(left: dial, minute: minute))] }
+        }
+        if !pen.isHidden && habit == .study {
+            // Leaning back over her hand, with its point on the page.
+            let lean = q.act(simd_normalize(V3(-0.30, 0.85, -0.42))); pen.simdPosition = spot(0, V3(-0.012, -0.088, 0.014)) + lean * 0.014 * b.size; pen.simdOrientation = simd_quatf(from: V3(0, 1, 0), to: lean)
+        } else if !pen.isHidden { pen.simdPosition = spot(0, V3(-0.012, -0.088, 0.014)); pen.simdOrientation = b.hand[0].simdWorldOrientation * simd_quatf(angle: .pi, axis: V3(1, 0, 0)) }
     }
 }
 

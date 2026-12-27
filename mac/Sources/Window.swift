@@ -72,6 +72,8 @@ final class Floater {
         let full = panel.screen?.maximumFramesPerSecond ?? 60
         return full > 60 ? full / Int((Double(full) / 50).rounded(.up)) : 60
     }
+    /// A countdown has run out.
+    func ring() { overlay.stars(at: headTop) }
     func resize(_ h: CGFloat) {
         mascot.height = h
         let size = CGSize(width: max(h * 1.9, 300), height: h * 1.2 + 90)
@@ -95,6 +97,7 @@ final class Floater {
         let catching = mascot.mode == .held || mascot.over(p)
         if panel.ignoresMouseEvents == catching { panel.ignoresMouseEvents = !catching }
         overlay.place(head: headTop, visible: (area.minX - origin.x)...(area.maxX - origin.x))
+        overlay.count(mascot.countdown.map { Countdown.words($0.left(mascot.now())) }, mascot.countdown?.kind, beside: CGPoint(x: headTop.x, y: headTop.y - mascot.height * 0.10), by: mascot.height * 0.15, visible: (area.minX - origin.x)...(area.maxX - origin.x))
         overlay.music(mascot.mode == .dance || mascot.mode == .routine, at: headTop, spread: mascot.height * 0.26, dt: Double(dt))
         overlay.snoring(mascot.mode == .sleep, at: CGPoint(x: headTop.x + mascot.height * 0.12, y: headTop.y - 6), dt: Double(dt))
         overlay.puff(mascot.sighing, at: CGPoint(x: headTop.x - mascot.height * 0.11, y: headTop.y - mascot.height * 0.17))

@@ -1,19 +1,20 @@
 // Films the real mascot for the demo: every frame comes from the app's own `Floater`, ticked at 60 steps a second.
 // The see-through picture is stored as two halves in one opaque video, her colours above and her outline (matte) below.
-// Usage: record OUT.mp4 walk|chair|dance|kneel|stretch|dress|cast   (see record.sh)
+// Usage: record OUT.mp4 walk|chair|dance|kneel|stretch|dress|pip|mira|cast, or the name of a habit   (see record.sh)
 import AppKit
 import SceneKit
 
 let out = CommandLine.arguments[1], shot = CommandLine.arguments[2]
 let wide = shot == "walk" || shot == "cast"
-let W = wide ? 1920 : 560, H = 960, floor = 70
+let habit = Habit(rawValue: shot)
+let W = wide ? 1920 : habit != nil || shot == "pip" || shot == "mira" ? 800 : 560, H = 960
 
 final class Actor {
-    let floater: Floater, tall: CGFloat
+    let floater: Floater, tall: CGFloat, floor: CGFloat
     var m: Mascot { floater.mascot }
     var x: CGFloat { m.feet.x + 29000 }
-    init(_ style: Style, at x: CGFloat, tall: CGFloat) {
-        self.tall = tall
+    init(_ style: Style, at x: CGFloat, tall: CGFloat, floor: CGFloat = 70) {
+        self.tall = tall; self.floor = floor
         floater = Floater(height: tall, style: style)
         let floater = floater
         floater.mascot.chatty = false; floater.stage.shadow.isHidden = true
@@ -25,7 +26,7 @@ final class Actor {
     func picture() -> (CGImage, CGRect) {
         let w = tall * 1.3, h = tall * 1.35
         floater.stage.frame(below: 0.08, height: 1.35)
-        return (floater.stage.image(Int(w), Int(h)), CGRect(x: x - w / 2, y: CGFloat(floor) - tall * 0.08, width: w, height: h))
+        return (floater.stage.image(Int(w), Int(h)), CGRect(x: x - w / 2, y: floor - tall * 0.08, width: w, height: h))
     }
 }
 
@@ -55,6 +56,7 @@ func roll(_ seconds: Float, _ actors: [Actor], each: (Int) -> Void = { _ in }) {
     for n in 0..<Int(seconds * 30) { each(n); actors.forEach { $0.run(1 / 30) }; film(actors) }
 }
 
+func ready(_ name: String) -> Style { Closet.starters.first { $0.name == name }!.style }
 let start = Look.original.style
 switch shot {
 case "walk":
@@ -77,14 +79,26 @@ case "dress":
         { $0.tied = .twins }, { $0.tied = .braids }, { $0.hair = .waves; $0.tied = .original; $0.fringe = .curtain }, { $0.hair = .bob; $0.hairColour = .rose },
         { $0.top = .hoodie; $0.topColour = .sky; $0.bottom = .trousers; $0.skirtColour = .grey },
         { $0.top = .duffle; $0.topColour = .original; $0.bottom = .skirt; $0.skirtColour = .charcoal; $0.scarf = true; $0.extraColour = .wine },
-        { $0.headwear = .beanie }, { $0 = Closet.starters.first { $0.name == "Little Witch" }!.style }]
+        { $0.headwear = .beanie }, { $0 = ready("Little Witch") }]
     roll(6.5, [her]) { n in if n >= 24, (n - 24) % 18 == 0, (n - 24) / 18 < changes.count { changes[(n - 24) / 18](&s); her.m.wear(s) } }
+case "pip", "mira":
+    // Close enough to see their faces, with the feet below the picture.
+    let her = Actor(shot == "pip" ? Look.pip.style : ready("Mira"), at: 400, tall: 1300, floor: -440)
+    her.run(1)
+    roll(4.5, [her]) { n in if n == (shot == "pip" ? 12 : 24) { if shot == "pip" { her.m.perform(.own) } else { her.m.perform(.lean) } } }
 case "cast":
-    let names = ["Lazy Sunday", "Winter Walk", "Gym Class", "Library Day", "Little Witch"]
-    let all = names.enumerated().map { i, name in Actor(Closet.starters.first { $0.name == name }!.style, at: 260 + CGFloat(i) * 350, tall: 560) }
+    let all = ["Lazy Sunday", "Winter Walk", "Pip", "Mira", "Gym Class", "Library Day", "Little Witch"].enumerated().map { i, name in Actor(name == "Pip" ? Look.pip.style : ready(name), at: 210 + CGFloat(i) * 250, tall: 520) }
     all.forEach { $0.run(0.6) }
-    let moves: [Mode] = [.wave, .dance, .stretch, .think, .spin]
-    roll(4.5, all) { n in for (i, a) in all.enumerated() where n == 6 + i * 4 { a.m.perform(moves[i]) } }
-default: fatalError("unknown shot \(shot)")
+    let moves: [Mode] = [.wave, .dance, .own, .hips, .stretch, .think, .spin]
+    roll(4.8, all) { n in for (i, a) in all.enumerated() where n == 6 + i * 4 { a.m.perform(moves[i]) } }
+default:
+    guard let habit else { fatalError("unknown shot \(shot)") }
+    let looks: [Habit: Style] = [.phone: Look.blazer.style, .can: ready("Winter Walk"), .twirl: Look.ponytail.style, .shiver: Look.bob.style, .pen: ready("Library Day"), .nails: Look.buns.style, .paper: Look.buns.style, .rest: ready("Pyjamas")]
+    let her = Actor(looks[habit] ?? start, at: 400, tall: 620)
+    if habit == .paper { let m = her.m; her.floater.pointer = { CGPoint(x: m.feet.x + 3000, y: -29500) } }   // nobody near enough to look up at
+    her.run(0.8); her.m.perform(habit)
+    for _ in 0..<300 where her.m.mode != .habit { her.run(1 / 30) }   // sitting down first, for those on the chair
+    her.run(0.6)
+    roll(6.4, [her])
 }
 try pipe.fileHandleForWriting.close(); encoder.waitUntilExit(); exit(encoder.terminationStatus)

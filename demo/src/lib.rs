@@ -1,5 +1,5 @@
-//! The README demo. She walks across the desktop uncovering the title, shows what she can do, tries on hair and
-//! clothes, and brings her friends. All footage is filmed from the app by `record/record.sh`.
+//! The README demo. She walks across the desktop uncovering the title, shows what she can do and her little habits,
+//! tries on hair and clothes, introduces Pip and Mira, and brings everyone along. All footage is filmed from the app by `record/record.sh`.
 use fframes::{
     AudioMap, Clip, Color, Duration, FFramesContext, Frame, Scene, Scenes, Shader, ShaderUniforms,
     Svgr, Transform, Video, animation::{Easing, KeyFramesAnimation}, include_media_dir, timeline,
@@ -26,6 +26,11 @@ impl Film {
     fn new(file: &'static str, seconds: std::ops::Range<f64>, width: f32) -> Self {
         Self { clip: Clip::new(file, seconds), matte: Shader::sksl(include_str!("matte.sksl")), size: (width, 1920.0) }
     }
+    /// Starts it that many seconds into the scene.
+    fn at(mut self, seconds: f32) -> Self {
+        self.clip = self.clip.at(seconds);
+        self
+    }
     fn draw<'a>(&'a self, frame: &Frame, ctx: &FFramesContext<'a, '_>, x: f32, y: f32) -> Svgr<'a> {
         let Some(image) = self.clip.image(frame, ctx) else { return Svgr::empty() };
         let layer = self.matte.draw(frame, ShaderUniforms::new().image("uClip", &image).float2("uSize", self.size.0, self.size.1));
@@ -37,12 +42,14 @@ impl Film {
 pub struct DemoVideo {
     arrive: Arrive,
     moves: Moves,
+    habits: Habits,
     dress: Dress,
+    meet: Meet,
     cast: Cast,
 }
 impl DemoVideo {
     pub fn new() -> Self {
-        Self { arrive: Arrive::new(), moves: Moves::new(), dress: Dress::new(), cast: Cast::new() }
+        Self { arrive: Arrive::new(), moves: Moves::new(), habits: Habits::new(), dress: Dress::new(), meet: Meet::new(), cast: Cast::new() }
     }
 }
 impl Default for DemoVideo {
@@ -62,7 +69,7 @@ impl Video for DemoVideo {
         AudioMap::none() // it ends up as a GIF
     }
     fn define_scenes(&self) -> Scenes<'_> {
-        Scenes::from(vec![&self.arrive as &dyn Scene, &self.moves, &self.dress, &self.cast])
+        Scenes::from(vec![&self.arrive as &dyn Scene, &self.moves, &self.habits, &self.dress, &self.meet, &self.cast])
     }
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         fframes::svgr!(<svg xmlns="http://www.w3.org/2000/svg" width={WIDTH} height={HEIGHT} viewBox="0 0 1920 1080">
@@ -92,8 +99,7 @@ impl Scene for Arrive {
             <rect y="960" width="1920" height="120" fill="#b3bfc9" />
             <defs><clipPath id="walked"><rect x="0" y="0" width={frame.animate(&self.edge)} height="1080" /></clipPath></defs>
             <g clip-path="url(#walked)" fill={WINE}>
-                <text x="130" y="500" font-size="345" letter-spacing="-8">"Desktop"</text>
-                <text x="130" y="820" font-size="345" letter-spacing="-8">"Mascot"</text>
+                <text x="130" y="630" font-size="250" letter-spacing="-6">"openwaifu"</text>
             </g>
             {self.film.draw(&frame, ctx, 0.0, 70.0)}
         </g>)
@@ -117,21 +123,70 @@ impl Moves {
 }
 impl Scene for Moves {
     fn duration(&self) -> Duration<'_> {
-        Duration::Seconds(4.2)
+        Duration::Seconds(3.7)
     }
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
-        let doors: Vec<Svgr> = [("Sits", "#a63446"), ("Dances", "#5b7a94"), ("Kneels", "#e0ad4f"), ("Stretches", "#8fae98")]
+        let doors: Vec<Svgr> = [("Sits", "#a63446"), ("Dances", "#5b7a94"), ("Kneels", "#bf7f22"), ("Stretches", "#5d8871")]
             .into_iter()
             .enumerate()
             .map(|(i, (word, colour))| {
                 fframes::svgr!(<g transform={Transform::translate(i as f32 * 480.0, frame.animate(&self.slides[i]))}>
-                    <rect width="481" height="1080" fill={colour} />
+                    <rect y="-60" width="481" height="1200" fill={colour} />
                     <text x="240" y="190" text-anchor="middle" font-size="102" letter-spacing="-2" fill={CREAM}>{word}</text>
                     {self.films[i].draw(&frame, ctx, -40.0, 70.0)}
                 </g>)
             })
             .collect();
         fframes::svgr!(<g font-family={FACE} font-weight="900" font-stretch="condensed">{doors}</g>)
+    }
+}
+
+/// One long wall that the camera glides along, past seven of her habits.
+#[derive(Debug)]
+struct Habits {
+    films: [Film; 7],
+    glide: KeyFramesAnimation<f32>,
+}
+const HABITS: [(&str, &str); 7] = [
+    ("phone", "Checks her phone"), ("can", "Has a warm drink"), ("pen", "Daydreams"), ("twirl", "Twirls her hair"),
+    ("rest", "Slumps on the desk"), ("paper", "Reads the paper"), ("shiver", "Shivers"),
+];
+const APART: f32 = 560.0;
+impl Habits {
+    fn new() -> Self {
+        Self {
+            films: ["phone.mp4", "can.mp4", "pen.mp4", "twirl.mp4", "rest.mp4", "paper.mp4", "shiver.mp4"].map(|file| Film::new(file, 0.0..6.4, 800.0)),
+            glide: timeline!(at 0.5 => 5.7, animate 0.0 => -(APART * 7.0 + 190.0 - 1920.0), Easing::EaseInOut),
+        }
+    }
+}
+impl Scene for Habits {
+    fn duration(&self) -> Duration<'_> {
+        Duration::Seconds(6.4)
+    }
+    fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+        let along = frame.animate(&self.glide);
+        let spots: Vec<Svgr> = HABITS
+            .iter()
+            .enumerate()
+            .map(|(i, (_, words))| {
+                let x = 310.0 + i as f32 * APART;
+                if (x + along) < -420.0 || (x + along) > 2340.0 {
+                    return Svgr::empty();
+                }
+                fframes::svgr!(<g transform={Transform::translate(x + along, 0.0)}>
+                    <text x="0" y="1046" text-anchor="middle" font-size="60" letter-spacing="-1" fill={CREAM}>{*words}</text>
+                    {self.films[i].draw(&frame, ctx, -400.0, 30.0)}
+                </g>)
+            })
+            .collect();
+        // The heading drifts more slowly than the wall, so it stays in view for longer.
+        fframes::svgr!(<g font-family={FACE} font-weight="900" font-stretch="condensed">
+            <rect width="1920" height="1080" fill="#e8c67f" />
+            <rect y="920" width="1920" height="160" fill="#5a4a63" />
+            <text x="130" y="230" font-size="190" letter-spacing="-5" fill="#5a4a63">"21 little habits"</text>
+            {spots}
+        </g>)
     }
 }
 
@@ -166,6 +221,43 @@ impl Scene for Dress {
                 <image href={window.href()} x="130" y="360" width="800" height="800" clip-path="url(#glass)" />
             </g>
             {self.film.draw(&frame, ctx, 1140.0, 70.0)}
+        </g>)
+    }
+}
+
+/// Pip fills the screen, then Mira pushes in and takes half of it.
+#[derive(Debug)]
+struct Meet {
+    pip: Film,
+    mira: Film,
+    push: KeyFramesAnimation<f32>,
+}
+impl Meet {
+    fn new() -> Self {
+        Self {
+            pip: Film::new("pip.mp4", 0.0..4.4, 800.0),
+            mira: Film::new("mira.mp4", 0.0..3.0, 800.0).at(1.4),
+            push: timeline!(at 1.4, animate 0.0 => 1.0, Easing::Spring { mass: 1.0, stiffness: 120.0, damping: 20.0 }),
+        }
+    }
+}
+impl Scene for Meet {
+    fn duration(&self) -> Duration<'_> {
+        Duration::Seconds(4.4)
+    }
+    fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+        let push = frame.animate(&self.push);
+        fframes::svgr!(<g font-family={FACE} font-weight="900" font-stretch="condensed" text-anchor="middle" font-size="250" letter-spacing="-5" fill={CREAM}>
+            <rect width="1920" height="1080" fill="#7fa893" />
+            <g transform={Transform::translate(960.0 - 480.0 * push, 0.0)}>
+                {self.pip.draw(&frame, ctx, -400.0, 170.0)}
+                <text x="0" y="290">"Pip"</text>
+            </g>
+            <g transform={Transform::translate(1920.0 - 960.0 * push, 0.0)}>
+                <rect width="1000" height="1080" fill="#b9778a" />
+                {self.mira.draw(&frame, ctx, 80.0, 170.0)}
+                <text x="480" y="290">"Mira"</text>
+            </g>
         </g>)
     }
 }

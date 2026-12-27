@@ -11,10 +11,12 @@ final class App: NSObject, NSApplicationDelegate {
     private var customiser: NSWindow?
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        store.register(defaults: ["height": 280.0, "chatty": true])
+        store.register(defaults: ["height": 280.0, "chatty": true, "notices": true])
         floater = Floater(height: store.double(forKey: "height"), style: closet.worn)
         floater.mascot.chatty = store.bool(forKey: "chatty")
         floater.mascot.borrow = { short in Dance.here.filter { !(short && $0.long) }.randomElement()?.load() }
+        floater.mascot.senses = store.bool(forKey: "notices") ? Senses.read : nil
+        floater.mascot.onRing = { [unowned self] in floater.ring(); NSSound(named: "Glass")?.play() }
         floater.view.makeMenu = { [unowned self] in menu() }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         status.button?.image = NSImage(systemSymbolName: "figure.wave", accessibilityDescription: "openwaifu")
@@ -66,6 +68,17 @@ final class App: NSObject, NSApplicationDelegate {
             let entry = moves.addItem(withTitle: "\(d.title) (\(d.credit))", action: #selector(dance), keyEquivalent: ""); entry.target = self; entry.tag = i
         }
         ask.submenu = moves
+        let clock = NSMenu(), time = m.addItem(withTitle: "Timer", action: nil, keyEquivalent: ""); time.submenu = clock
+        func choice(_ title: String, _ action: Selector?, tag: Int = 0) { let i = clock.addItem(withTitle: title, action: action, keyEquivalent: ""); i.target = self; i.tag = tag }
+        if let c = floater.mascot.countdown {
+            time.title = c.kind == .timer ? "Timer" : "Focus Sessions"
+            choice("\(c.kind == .timer ? "Timer" : c.kind == .focus ? "Focus" : "Break"): \(Countdown.words(c.left(Date()))) left", nil)
+            choice(c.kind == .timer ? "Stop Timer" : "Stop Focus Sessions", #selector(stopCounting)); clock.addItem(.separator())
+        }
+        for n in [5, 15, 25] { choice("\(n) Minutes", #selector(startTimer), tag: n) }
+        choice("Other…", #selector(otherTimer)); clock.addItem(.separator())
+        choice("Focus Sessions (25 Minutes, Then a 5 Minute Break)", #selector(focus))
+        item("Notice My Day", #selector(toggleNotices), on: floater.mascot.senses != nil)
         item("Speech Bubbles", #selector(toggleChat), on: floater.mascot.chatty)
         m.addItem(.separator())
         for (i, s) in sizes.enumerated() { item(s.0, #selector(setSize), tag: i, on: floater.mascot.height == s.1) }
@@ -103,6 +116,23 @@ final class App: NSObject, NSApplicationDelegate {
         if i.tag < dances.count, let r = dances[i.tag].load() { floater.mascot.perform(r) }
     }
     @objc private func stopDance() { floater.mascot.ask(.idle) }
+    @objc private func startTimer(_ i: NSMenuItem) { floater.mascot.count(Double(i.tag) * 60) }
+    @objc private func focus() { floater.mascot.focus() }
+    @objc private func stopCounting() { floater.mascot.stopCounting() }
+    @objc private func otherTimer() {
+        let field = NSTextField(frame: CGRect(x: 0, y: 0, width: 200, height: 24)); field.stringValue = "10"
+        let a = NSAlert(); a.messageText = "Set a timer"; a.informativeText = "Type minutes, like 10, or minutes and seconds, like 1:30."
+        a.accessoryView = field; a.addButton(withTitle: "Start"); a.addButton(withTitle: "Cancel"); a.window.initialFirstResponder = field
+        NSApp.activate()
+        while a.runModal() == .alertFirstButtonReturn {
+            if let s = Countdown.read(field.stringValue) { floater.mascot.count(s); return }
+            a.informativeText = "That isn't a time I can count. Try minutes, like 10, or 1:30, up to 10 hours."
+        }
+    }
+    @objc private func toggleNotices() {
+        let on = floater.mascot.senses == nil
+        floater.mascot.senses = on ? Senses.read : nil; store.set(on, forKey: "notices")
+    }
     @objc private func toggleChat() { floater.mascot.chatty.toggle(); store.set(floater.mascot.chatty, forKey: "chatty") }
     @objc private func setSize(_ i: NSMenuItem) { floater.resize(sizes[i.tag].1); store.set(Double(sizes[i.tag].1), forKey: "height") }
 }

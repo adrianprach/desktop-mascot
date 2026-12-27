@@ -94,7 +94,7 @@ for h in Habit.allCases {
     let there = m.mode == .habit && m.habit == h && m.seated == h.seated; run(2.4); snap(h.label)
     let b = f.stage.body, hands = b.hand.map { $0.simdWorldPosition / b.size }
     need(there && m.mode == .habit && hands.allSatisfy { $0.x.isFinite && $0.y > 0.2 && $0.y < 1.15 }, "habit: \(h.label)")
-    need(props.showing == [.phone, .can, .turn, .examine].filter { $0 == h }.count + (h.desk ? 1 : 0) + (h == .pen ? 2 : 0), "holds only what she needs: \(h.label)")
+    need(props.showing == [.phone, .can, .turn, .examine, .paper, .clock].filter { $0 == h }.count + (h.desk ? 1 : 0) + (h == .pen || h == .study ? 2 : 0), "holds only what she needs: \(h.label)")
     if h.desk { need(hands.contains { $0.y > Props.top && $0.y < Props.top + 0.30 } && hands.allSatisfy { $0.y > Props.top }, "her hands stay above the desk: \(h.label)") }
     run(h.length); need(m.mode != .habit || m.habit != h, "finishes: \(h.label)")
 }
@@ -102,6 +102,51 @@ m.ask(Habit.pen); run(3); m.perform(.idle); run(1.5); need(props.showing == 0 &&
 m.ask(Habit.prop); run(3.5); mouse = CGPoint(x: m.feet.x, y: m.feet.y + (m.brow - m.sunk) * 280)
 f.view.mouseDown(with: event(.leftMouseDown)); mouse.y += 40; f.view.mouseDragged(with: event(.leftMouseDragged)); run(0.6)
 need(m.mode == .held && props.showing == 0, "the desk goes when she is picked up"); f.view.mouseUp(with: event(.leftMouseUp)); run(1.5); mouse = CGPoint(x: m.feet.x + 300, y: m.feet.y + 60)
+// She lowers her newspaper for a pointer that comes close.
+m.perform(.idle); run(1); m.ask(Habit.paper); run(4)
+func grip() -> Float { f.stage.body.hand[0].simdWorldPosition.y }
+let reading = grip(); mouse = CGPoint(x: m.feet.x + 90, y: m.feet.y + (m.brow - m.sunk) * 280); run(1.5)
+need(m.habit == .paper && m.mode == .habit && grip() < reading - 0.02, "lowers her newspaper to look at you"); snap("Peek"); mouse = CGPoint(x: m.feet.x + 300, y: m.feet.y + 60); run(2.5)
+need(grip() > reading - 0.02 || m.mode != .habit, "and goes back to reading")
+// Keeping time, on a clock the test moves by hand.
+need(Countdown.read("10") == 600 && Countdown.read(" 1:30 ") == 90 && Countdown.read("0:05") == 5, "reads minutes, and minutes with seconds")
+need(["", "0", "-5", "abc", "1:75", ":", "1:2:3", "700", "1.5", "٣"].allSatisfy { Countdown.read($0) == nil }, "turns down what is not a time")
+need(Countdown.words(65) == "1:05" && Countdown.words(3725) == "1:02:05" && Countdown.words(0.2) == "0:01", "writes the time left")
+var today = Date(timeIntervalSince1970: 1_800_000_000), rings = 0
+m.now = { today }; m.onRing = { rings += 1 }
+func pass(_ s: TimeInterval) { today += s; run(0.1) }
+m.perform(.idle); run(1); m.count(300); run(2.5); need(m.habit == .clock && m.mode == .habit && f.overlay.time == "5:00", "shows the clock when a timer starts"); snap("Timer")
+pass(100); need(f.overlay.time == "3:20" && rings == 0, "counts down by the real clock")
+m.perform(.idle); run(0.5); pass(192); run(1); need(m.mode == .habit && m.habit == .clock && m.lastMoments, "holds the clock for the last seconds"); run(12); need(m.mode == .habit && m.habit == .clock, "and keeps holding it until they are over")
+pass(20); need(rings == 1 && m.countdown == nil && m.mode == .wave && f.overlay.time == nil, "waves when time is up"); run(4)
+m.chatty = false; m.count(5); pass(6); need(rings == 2 && look.notes.ring.contains(f.overlay.line), "says so even with speech bubbles off"); m.chatty = true; run(4)
+m.count(300); m.stopCounting(); pass(400); need(rings == 2 && m.countdown == nil, "a stopped timer stays quiet"); m.perform(.idle); run(1)
+m.focus(); run(4); need(m.focusing && m.mode == .habit && m.habit == .study && m.seated, "sits down to study with you"); snap("Focus")
+var atDesk = true; run(1); for _ in 0..<90 { run(1); if m.mode != .habit || !m.habit.desk { atDesk = false } }; need(atDesk && props.showing >= 1, "stays at her desk while you work")
+for i in 0..<40 { mouse = CGPoint(x: m.feet.x + (i % 8 < 4 ? -22 : 22), y: m.feet.y + (m.brow - m.sunk) * 280); run(0.04) }
+mouse = CGPoint(x: m.feet.x + 300, y: m.feet.y + 60); run(6); need(m.mode == .habit && m.habit.desk, "goes back to work after a pat")
+m.ask(.wave); run(8); need(m.mode == .habit && m.habit.desk, "and after waving")
+pass(Countdown.focus + 1); need(rings == 3 && m.countdown?.kind == .rest && m.mode == .stretch, "calls a break and stretches")
+pass(Countdown.rest + 1); need(rings == 4 && m.focusing, "and starts again after it"); run(4); need(m.mode == .habit && m.habit.desk, "back at her desk")
+m.stopCounting(); run(2); need(m.countdown == nil && m.sunk == 0 && props.showing == 0, "puts the desk away when you stop")
+// Noticing your day, once for each thing.
+var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date { utc.date(from: DateComponents(year: 2027, month: 3, day: day, hour: hour, minute: minute))! }
+func see(_ now: Date, away: TimeInterval = 0, battery: Int? = nil, plugged: Bool = true) -> String? {
+    m.perform(.idle); f.overlay.say(""); m.notice(Senses(now: now, away: away, battery: battery, plugged: plugged, calendar: utc)); return f.overlay.line.isEmpty ? nil : f.overlay.line
+}
+let notes = look.notes; m.memory = Memory()
+func among(_ s: String?, _ l: [String]) -> Bool { s.map(l.contains) ?? false }
+need(among(see(at(1, 8)), notes.morning) && see(at(1, 8, 1)) == nil, "says good morning once")
+need(see(at(1, 8, 12), away: 700) == nil && among(see(at(1, 8, 13)), notes.back) && see(at(1, 8, 14)) == nil, "welcomes you back, but not while you are away")
+need(among(see(at(1, 8, 40)), notes.back), "welcomes you back after the Mac was asleep")
+need(among(see(at(1, 8, 41), battery: 18, plugged: false), notes.battery) && see(at(1, 8, 42), battery: 17, plugged: false) == nil, "asks once for a charger")
+need(among(see(at(1, 8, 43), battery: 17), notes.charged) && see(at(1, 8, 44), battery: 18) == nil, "and is glad of it")
+m.memory.last = at(1, 23, 9); need(among(see(at(1, 23, 10)), notes.night) && m.late && see(at(1, 23, 11)) == nil, "tells you when it is late")
+m.memory.last = at(2, 0, 9); need(see(at(2, 0, 10)) == nil, "but not again after midnight")
+m.memory.last = at(2, 7, 9); need(among(see(at(2, 7, 10)), notes.morning) && !m.late, "and says good morning the next day")
+m.focus(); run(3); f.overlay.say(""); m.memory = Memory(); m.notice(Senses(now: at(3, 8), away: 0, battery: nil, plugged: true, calendar: utc)); need(f.overlay.line.isEmpty && m.mode == .habit, "does not interrupt your work"); m.stopCounting()
+m.now = { Date() }; m.onRing = {}; m.late = false; m.memory = Memory()
 m.perform(.idle); run(1); m.walk(to: spot); run(4); m.perform(.idle)
 m.ask(.yawn); run(1.6); snap("yawn"); run(2.2); need(m.mode == .idle, "finishes a yawn")
 let stage = m.feet
