@@ -15,6 +15,30 @@ func event(_ t: NSEvent.EventType) -> NSEvent { NSEvent.mouseEvent(with: t, loca
 var shots: [(String, CGImage)] = []
 func snap(_ name: String) { shots.append((name, f.stage.image(520, 430))) }
 func click() { f.view.mouseDown(with: event(.leftMouseDown)); f.view.mouseUp(with: event(.leftMouseUp)) }
+/// Draws every movement on one sheet, talks and snores as fast as possible while the 3D view keeps drawing, and reports.
+func finish() -> Never {
+    let cols = 6, w = 347, h = 310, rows = (shots.count + cols - 1) / cols
+    let g = CGContext(data: nil, width: cols * w, height: rows * h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    g.setFillColor(CGColor(srgbRed: 0.55, green: 0.68, blue: 0.75, alpha: 1)); g.fill(CGRect(x: 0, y: 0, width: g.width, height: g.height))
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: g, flipped: false)
+    for (i, s) in shots.enumerated() {
+        let x = i % cols * w, y = (rows - 1 - i / cols) * h
+        g.draw(s.1, in: CGRect(x: x, y: y, width: w, height: 287))
+        (s.0 as NSString).draw(at: CGPoint(x: x + 8, y: y + h - 20), withAttributes: [.font: NSFont.boldSystemFont(ofSize: 13)])
+    }
+    try! NSBitmapImageRep(cgImage: g.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
+    // Talk, pat and snore as fast as possible while the 3D view keeps drawing.
+    let end = Date().addingTimeInterval(4)
+    var lines = 0
+    while Date() < end {
+        f.overlay.say("line \(lines)"); f.overlay.stars(at: CGPoint(x: 200, y: 300)); f.overlay.snoring(true, at: CGPoint(x: 200, y: 300), dt: 2)
+        f.tick(1 / 60); lines += 1
+        RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+    }
+    need(lines > 100, "survives \(lines) quick changes while drawing")
+    print(failures == 0 ? "all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
+}
+if look.gender == .companion { testCompanion(); finish() }   // on joints of its own, so it has its own tests in companion.swift
 
 m.place(CGPoint(x: -29300, y: -29600), falling: true)
 run(0.15); need(m.mode == .fall, "drops in from above"); snap("fall")
@@ -101,7 +125,7 @@ for (p, name) in [(Mode.bow, "bow"), (.think, "think"), (.hips, "hands on hips")
 }
 // Little habits, with whatever she holds.
 let props = f.stage.props; mouse = CGPoint(x: m.feet.x + 300, y: m.feet.y + 60)
-for h in Habit.allCases {
+for h in Habit.allCases where h.suits(.female) {
     m.perform(.idle); run(h.seated ? 0.3 : 0.8); m.ask(h); var waited: Float = 0
     while m.mode != .habit && waited < 6 { run(0.1); waited += 0.1 }
     let there = m.mode == .habit && m.habit == h && m.seated == h.seated; run(2.4); snap(h.label(look.gender))
@@ -306,7 +330,7 @@ need(inside, "never wanders off the screen in five minutes")
 m.perform(.idle); mouse = CGPoint(x: m.feet.x + 300, y: m.feet.y + 60); run(1)
 let place = m.feet, others = Look.allCases.filter { $0 != look } + [look]
 var changed = true
-for next in others { m.become(next); run(1.5); if f.stage.style != next.style || f.stage.scene.rootNode.childNodes.filter({ $0 === f.stage.body.root }).count != 1 || m.feet != place { changed = false } }
+for next in others { m.become(next); run(1.5); if f.stage.style != next.style || f.stage.scene.rootNode.childNodes.filter({ $0 === f.stage.being.root }).count != 1 || m.feet != place { changed = false } }
 need(changed && f.stage.style == look.style && f.stage.scene.rootNode.childNodes.count == 5, "changes into every character on the spot")
 m.ask(.sit); run(2); m.become(others[0]); run(1.5); need(m.sunk == 0 && m.mode != .fall, "can change while sitting"); m.become(look); run(1.5)
 
@@ -320,7 +344,7 @@ var odd = true
 for _ in 0..<6 { let s = Style.surprise(); m.wear(s); run(0.2); if f.stage.style != s || f.stage.scene.rootNode.childNodes.count != 5 { odd = false } }
 need(odd, "surprise looks all work")
 need((0..<40).allSatisfy { _ in let s = Style.surprise(.male); return s.gender == .male && s.nature.gender == .male && s.bottom != .skirt }, "a surprise for a man is still a man")
-m.wear(look.style); run(0.5); need(Habit.little.filter { !m.habits.contains($0) } == (look.gender == .male ? [.twirl, .nails] : []), "men leave out twirling hair and checking nails")
+m.wear(look.style); run(0.5); need(Habit.little.filter { $0.suits(.female) && !m.habits.contains($0) } == (look.gender == .male ? [.twirl, .nails] : []), "men leave out twirling hair and checking nails")
 // Settings are kept, and the login switch always shows what macOS says.
 do {
     struct No: Error {}
@@ -354,8 +378,8 @@ closet.remove("Mine")
 need(Set(Closet.starters.map { $0.name.lowercased() }).count == Closet.starters.count, "ready-made outfits have names of their own")
 let mira = Closet.starters.first { $0.name == "Mira" }!.style; m.wear(mira); run(0.5); need(f.stage.style == mira && mira.nature == .mira && mira.hairColour == .gold, "Mira is ready to pick"); snap("Mira"); m.wear(look.style); run(0.5)
 // Every cut, tie and fringe builds, bare-headed and under a hat.
-let shareOfHair = Look.allCases.firstIndex(of: look)!
-for (i, tie) in Tied.allCases.enumerated() where i % Look.allCases.count == shareOfHair {
+let shareOfHair = Look.people.firstIndex(of: look)!
+for (i, tie) in Tied.allCases.enumerated() where i % Look.people.count == shareOfHair {
     for k in 0..<4 {
         var s = look.style; s.tied = tie; s.hair = Hair.allCases[(i * 3 + k * 5 + shareOfHair) % Hair.allCases.count]; s.fringe = Fringe.allCases[(i + k) % Fringe.allCases.count]; s.headwear = k % 2 == 0 ? .none : .beanie
         let made = Body(s); made.hold(Stance(), grounded: true)
@@ -369,10 +393,10 @@ func older(_ hair: String) -> Style? { try? JSONDecoder().decode(Style.self, fro
 need(older("bob")?.gender == .female, "opens presets saved before there were men")
 need(older("original")?.tufts == true && older("bob")?.tufts == false, "older presets keep or lack the double cowlick as before")
 // Every garment builds and shows. The test runs share them out.
-let share = Look.allCases.firstIndex(of: Look(rawValue: CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "original") ?? .original)!
-for (i, t) in Top.allCases.enumerated() where i % Look.allCases.count == share {
+let share = Look.people.firstIndex(of: Look(rawValue: CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "original") ?? .original)!
+for (i, t) in Top.allCases.enumerated() where i % Look.people.count == share {
     for (k, b) in Bottom.allCases.enumerated() {
-        var s = Look.allCases[(i * 4 + k) % Look.allCases.count].style; s.top = t; s.bottom = b; s.topPattern = Pattern.allCases[(i + k) % Pattern.allCases.count]; s.bottomPattern = Pattern.allCases[(i + 2 * k) % Pattern.allCases.count]
+        var s = Look.people[(i * 4 + k) % Look.people.count].style; s.top = t; s.bottom = b; s.topPattern = Pattern.allCases[(i + k) % Pattern.allCases.count]; s.bottomPattern = Pattern.allCases[(i + 2 * k) % Pattern.allCases.count]
         s.headwear = Headwear.allCases[(i * 3 + k) % Headwear.allCases.count]; s.glasses = k == 0; s.scarf = k == 1; s.apron = k == 2
         let made = Body(s); made.hold(Stance(), grounded: true)
         var points = 0, sound = true
@@ -384,23 +408,4 @@ for (i, t) in Top.allCases.enumerated() where i % Look.allCases.count == share {
     }
 }; need(Closet(settings).saved.map(\.name) == ["Other"], "deletes a preset"); settings.removePersistentDomain(forName: suite)
 
-let cols = 6, w = 347, h = 310, rows = (shots.count + cols - 1) / cols
-let g = CGContext(data: nil, width: cols * w, height: rows * h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-g.setFillColor(CGColor(srgbRed: 0.55, green: 0.68, blue: 0.75, alpha: 1)); g.fill(CGRect(x: 0, y: 0, width: g.width, height: g.height))
-NSGraphicsContext.current = NSGraphicsContext(cgContext: g, flipped: false)
-for (i, s) in shots.enumerated() {
-    let x = i % cols * w, y = (rows - 1 - i / cols) * h
-    g.draw(s.1, in: CGRect(x: x, y: y, width: w, height: 287))
-    (s.0 as NSString).draw(at: CGPoint(x: x + 8, y: y + h - 20), withAttributes: [.font: NSFont.boldSystemFont(ofSize: 13)])
-}
-try! NSBitmapImageRep(cgImage: g.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
-// Talk, pat and snore as fast as possible while the 3D view keeps drawing.
-let end = Date().addingTimeInterval(4)
-var lines = 0
-while Date() < end {
-    f.overlay.say("line \(lines)"); f.overlay.stars(at: CGPoint(x: 200, y: 300)); f.overlay.snoring(true, at: CGPoint(x: 200, y: 300), dt: 2)
-    f.tick(1 / 60); lines += 1
-    RunLoop.main.run(until: Date().addingTimeInterval(0.002))
-}
-need(lines > 100, "survives \(lines) quick changes while drawing")
-print(failures == 0 ? "all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
+finish()

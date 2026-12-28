@@ -28,10 +28,10 @@ struct Ledge {
 
 extension Mascot {
     /// How far above her feet she rests when seated.
-    var rest: CGFloat { CGFloat(Chair.top * stage.body.size) * height }
+    var rest: CGFloat { stage.being.hang * height }
     var aloft: Bool { [.leap, .hang, .ledge].contains(mode) }
     /// Room she needs over an edge to sit there, and to be worth pulling herself up for a look.
-    private var headroom: CGFloat { 0.70 * height * CGFloat(stage.style.height.scale) }
+    private var headroom: CGFloat { stage.being.headroom * height }
 
     func ledges(_ id: Int? = nil) -> [Ledge] { panes.map { Ledge.all($0(id), in: area, side: 0.17 * height) } ?? [] }
     /// Room to sit there, rather than only to hang from it.
@@ -73,6 +73,7 @@ extension Look {
         case .sora: ["A splendid view."]
         case .zephyr: ["All this... is mine."]
         case .kaelen: ["Good spot for a stakeout."]
+        case .bram: ["Best tree I ever climbed."]
         }
     }
 }

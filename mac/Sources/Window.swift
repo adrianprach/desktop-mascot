@@ -63,7 +63,7 @@ final class Floater {
         resize(height)
     }
     private var floorGap: CGFloat { mascot.height * 0.08 }
-    private var headTop: CGPoint { CGPoint(x: panel.frame.width / 2, y: floorGap + mascot.height * ((0.95 + stage.style.headwear.tall) * CGFloat(stage.style.height.scale) - mascot.sunk)) }
+    private var headTop: CGPoint { CGPoint(x: panel.frame.width / 2, y: floorGap + mascot.height * (stage.being.crown - mascot.sunk)) }
 
     /// Frames a second she needs now. SceneKit draws at the screen's full speed when asked for 60 on a faster screen,
     /// so ask for an even share of the screen's own rate instead: 48 on a 144 Hz screen, 40 on 120 Hz.
@@ -97,10 +97,10 @@ final class Floater {
         let catching = mascot.mode == .held || mascot.over(p)
         if panel.ignoresMouseEvents == catching { panel.ignoresMouseEvents = !catching }
         overlay.place(head: headTop, visible: (area.minX - origin.x)...(area.maxX - origin.x))
-        overlay.count(mascot.countdown.map { Countdown.words($0.left(mascot.now())) }, mascot.countdown?.kind, beside: CGPoint(x: headTop.x, y: headTop.y - mascot.height * 0.10), by: mascot.height * 0.15, visible: (area.minX - origin.x)...(area.maxX - origin.x))
+        overlay.count(mascot.countdown.map { Countdown.words($0.left(mascot.now())) }, mascot.countdown?.kind, beside: CGPoint(x: headTop.x, y: headTop.y - mascot.height * 0.10), by: mascot.height * (stage.companion == nil ? 0.15 : 0.25), visible: (area.minX - origin.x)...(area.maxX - origin.x))
         overlay.music(mascot.mode == .dance || mascot.mode == .routine, at: headTop, spread: mascot.height * 0.26, dt: Double(dt))
         overlay.snoring(mascot.mode == .sleep, at: CGPoint(x: headTop.x + mascot.height * 0.12, y: headTop.y - 6), dt: Double(dt))
-        overlay.puff(mascot.sighing, at: CGPoint(x: headTop.x - mascot.height * 0.11, y: headTop.y - mascot.height * 0.17))
+        overlay.puff(mascot.sighing, at: CGPoint(x: headTop.x - mascot.height * 0.11, y: headTop.y - mascot.height * (stage.companion == nil ? 0.17 : 0.36)))
         if view.preferredFramesPerSecond != rate { view.preferredFramesPerSecond = rate }
     }
 }

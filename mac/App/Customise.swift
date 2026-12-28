@@ -22,9 +22,9 @@ struct CustomiseView: View {
     @State private var doomed: Preset?
 
     private func colour(_ c: V3) -> Color { Color(.sRGB, red: Double(c.x), green: Double(c.y), blue: Double(c.z)) }
-    private func choice<T: Choice>(_ title: String, _ key: WritableKeyPath<Style, T>, label: @escaping (T) -> String = { $0.label }) -> some View {
+    private func choice<T: Choice>(_ title: String, _ key: WritableKeyPath<Style, T>, from list: [T] = T.allCases, label: @escaping (T) -> String = { $0.label }) -> some View {
         Picker(title, selection: Binding(get: { fitting.style[keyPath: key] }, set: { fitting.style[keyPath: key] = $0 })) {
-            ForEach(T.allCases, id: \.self) { Text(label($0)).tag($0) }
+            ForEach(list, id: \.self) { Text(label($0)).tag($0) }
         }
     }
     private func swatches<T: Swatch>(_ title: String, _ key: WritableKeyPath<Style, T>, from list: [T] = T.allCases, dot: @escaping (T) -> V3 = { $0.dot }) -> some View {
@@ -49,6 +49,58 @@ struct CustomiseView: View {
         Toggle(title, isOn: Binding(get: { fitting.style[keyPath: key] }, set: { fitting.style[keyPath: key] = $0 }))
     }
 
+    /// Another type means another body, so it starts from someone of that type. Women and men keep their clothes.
+    private var type: some View {
+        Picker("Type", selection: Binding(get: { fitting.style.gender }, set: { g in
+            guard g != fitting.style.gender else { return }
+            if g == .companion || fitting.style.gender == .companion { fitting.style = Look.allCases.first { $0.gender == g }!.style } else { fitting.style.gender = g }
+        })) { ForEach(Gender.allCases, id: \.self) { Text($0.label).tag($0) } }
+    }
+    @ViewBuilder private var creature: some View {
+        Section("Fur and Moss") {
+            swatches("Fur", \.topColour) { [dots = fitting.style.nature.style.dots] in $0.tone ?? dots[0] }
+            swatches("Moss", \.skirtColour) { [dots = fitting.style.nature.style.dots] in $0.tone ?? dots[1] }
+        }
+        Section("Accessories") {
+            toggle("Scarf", \.scarf)
+            if fitting.style.scarf { swatches("Scarf colour", \.extraColour, from: ClothColour.allCases.filter { $0 != .original }) }
+        }
+    }
+    @ViewBuilder private var person: some View {
+        Section("Hair") { choice("Cut", \.hair); choice("Fringe", \.fringe); choice("Tied", \.tied); toggle("Double cowlick", \.tufts); swatches("Colour", \.hairColour) }
+        Section("Face") {
+            choice("Eyes", \.eyes); swatches("Eye colour", \.eyeColour)
+            choice("Brows", \.brows); choice("Mouth", \.mouth); toggle("Plaster and scrapes", \.plaster)
+        }
+        Section("Top") {
+            choice("Style", \.top)
+            if fitting.style.top == .pinafore { Text("The dress takes the skirt’s colour and pattern. Top colour is the shirt under it.").font(.caption).foregroundStyle(.secondary) }
+            swatches("Colour", \.topColour) { [own = fitting.style.top.cloth] in $0.tone ?? own }
+            choice("Pattern", \.topPattern)
+        }
+        Section("Skirt and Trousers") {
+            choice("Style", \.bottom)
+            swatches("Colour", \.skirtColour, from: ClothColour.allCases.filter { $0 != .original })
+            choice("Pattern", \.bottomPattern)
+            if fitting.style.bottom == .skirt { toggle("Worn hem", \.wornHem) }
+        }
+        Section("Legs and Shoes") {
+            if fitting.style.bottom != .trousers {
+                choice("Legs", \.legs); swatches(fitting.style.legs == .tights ? "Tights colour" : "Sock colour", \.legColour)
+                if fitting.style.legs != .tights && fitting.style.bottom == .skirt { toggle("Knee bandage", \.bandage) }
+            }
+            choice("Shoes", \.shoes); swatches("Shoe colour", \.shoeColour)
+        }
+        Section("Accessories") {
+            choice("Headwear", \.headwear); toggle("Glasses", \.glasses)
+            if fitting.style.glasses { toggle("Dark lenses", \.shades) }
+            toggle("Gloves", \.gloves); toggle("Scarf", \.scarf)
+            if fitting.style.top.longTop { toggle("Apron", \.apron) }
+            swatches("Accessory colour", \.extraColour, from: ClothColour.allCases.filter { $0 != .original })
+        }
+        Section("Character") { choice("Personality", \.nature, from: Look.people, label: { $0.temper }) }
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -62,39 +114,8 @@ struct CustomiseView: View {
             Divider()
             VStack(spacing: 0) {
                 Form {
-                    Section("Body") { choice("Type", \.gender).pickerStyle(.segmented); choice("Height", \.height) }
-                    Section("Hair") { choice("Cut", \.hair); choice("Fringe", \.fringe); choice("Tied", \.tied); toggle("Double cowlick", \.tufts); swatches("Colour", \.hairColour) }
-                    Section("Face") {
-                        choice("Eyes", \.eyes); swatches("Eye colour", \.eyeColour)
-                        choice("Brows", \.brows); choice("Mouth", \.mouth); toggle("Plaster and scrapes", \.plaster)
-                    }
-                    Section("Top") {
-                        choice("Style", \.top)
-                        if fitting.style.top == .pinafore { Text("The dress takes the skirt’s colour and pattern. Top colour is the shirt under it.").font(.caption).foregroundStyle(.secondary) }
-                        swatches("Colour", \.topColour) { [own = fitting.style.top.cloth] in $0.tone ?? own }
-                        choice("Pattern", \.topPattern)
-                    }
-                    Section("Skirt and Trousers") {
-                        choice("Style", \.bottom)
-                        swatches("Colour", \.skirtColour, from: ClothColour.allCases.filter { $0 != .original })
-                        choice("Pattern", \.bottomPattern)
-                        if fitting.style.bottom == .skirt { toggle("Worn hem", \.wornHem) }
-                    }
-                    Section("Legs and Shoes") {
-                        if fitting.style.bottom != .trousers {
-                            choice("Legs", \.legs); swatches(fitting.style.legs == .tights ? "Tights colour" : "Sock colour", \.legColour)
-                            if fitting.style.legs != .tights && fitting.style.bottom == .skirt { toggle("Knee bandage", \.bandage) }
-                        }
-                        choice("Shoes", \.shoes); swatches("Shoe colour", \.shoeColour)
-                    }
-                    Section("Accessories") {
-                        choice("Headwear", \.headwear); toggle("Glasses", \.glasses)
-                        if fitting.style.glasses { toggle("Dark lenses", \.shades) }
-                        toggle("Gloves", \.gloves); toggle("Scarf", \.scarf)
-                        if fitting.style.top.longTop { toggle("Apron", \.apron) }
-                        swatches("Accessory colour", \.extraColour, from: ClothColour.allCases.filter { $0 != .original })
-                    }
-                    Section("Character") { choice("Personality", \.nature, label: { $0.temper }) }
+                    Section("Body") { type.pickerStyle(.segmented); choice("Height", \.height) }
+                    if fitting.style.gender == .companion { creature } else { person }
                 }
                 .formStyle(.grouped)
                 Divider()
@@ -117,7 +138,7 @@ struct CustomiseView: View {
             Button { fitting.style = p.style } label: {
                 HStack(spacing: 6) {
                     HStack(spacing: -4) {
-                        ForEach(Array([p.style.hairColour.dot, p.style.topColour.tone ?? p.style.top.cloth, p.style.eyeColour.dot].enumerated()), id: \.offset) { Circle().fill(colour($1)).frame(width: 13, height: 13).overlay(Circle().strokeBorder(.background, lineWidth: 1)) }
+                        ForEach(Array(p.style.dots.enumerated()), id: \.offset) { Circle().fill(colour($1)).frame(width: 13, height: 13).overlay(Circle().strokeBorder(.background, lineWidth: 1)) }
                     }
                     Text(p.name).lineLimit(1); Spacer(minLength: 0)
                 }.contentShape(Rectangle())

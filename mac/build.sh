@@ -4,14 +4,14 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p .build
 checks=1; [ "${1:-}" = --no-checks ] && checks=0
-t=; [ $checks = 0 ] || { swiftc -O Sources/*.swift Tests/main.swift -o .build/test & t=$!; }
+t=; [ $checks = 0 ] || { swiftc -O Sources/*.swift Tests/*.swift -o .build/test & t=$!; }
 swiftc -O Sources/*.swift App/*.swift -o .build/app & a=$!
 [ -z "$t" ] || wait $t
 wait $a
 if [ $checks = 1 ]; then
 # Every check for every character, side by side.
 runs=(); at_once=$(( $(sysctl -n hw.ncpu) - 1 ))
-for who in original blazer buns bob ponytail pip mira rei sora zephyr kaelen; do
+for who in original blazer buns bob ponytail pip mira rei sora zephyr kaelen bram; do
     while [ "$(jobs -rp | wc -l)" -ge "$at_once" ]; do sleep 0.2; done
     .build/test ".build/moves-$who.png" "$who" > ".build/test-$who.log" 2>&1 & runs+=("$!:$who")
 done

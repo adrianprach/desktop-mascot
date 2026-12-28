@@ -2,7 +2,7 @@
 
 # openwaifu
 
-A little 3D anime companion who lives on your Mac desktop. Pick a woman or a man: they walk along the bottom of the screen, sit down, dance, doze off, and react when you pat them or pick them up.
+A little 3D anime companion who lives on your Mac desktop. Pick a woman, a man or a mossy bear: they walk along the bottom of the screen, sit down, dance, doze off, and react when you pat them or pick them up.
 
 ![openwaifu demo: Noa walks in, you choose who comes from the welcome window, they show their moves and little habits, one tries on outfits, then Pip, Mira and the others join in](docs/demo.gif)
 
@@ -14,11 +14,11 @@ The welcome window lets you choose the first time you open the app, and you can 
 
 ![The welcome window, with the women standing in a row, Noa waving, and a switch to the men](docs/welcome.png)
 
-There are eleven. The women are drowsy **Noa**, cool **Remy**, cosy **Plum**, lively **Juno**, strict **Tess**, cheeky **Pip** and smug **Mira**. The men are quiet **Rei**, unbothered **Sora**, dramatic **Zephyr** and cynical **Kaelen**. Each has their own lines, way of standing and walk.
+There are twelve. The women are drowsy **Noa**, cool **Remy**, cosy **Plum**, lively **Juno**, strict **Tess**, cheeky **Pip** and smug **Mira**. The men are quiet **Rei**, unbothered **Sora**, dramatic **Zephyr** and cynical **Kaelen**. The first companion is **Bram**, a gentle bear cub with moss on his head and back. Each has their own lines, way of standing and walk.
 
 ## What they can do
 
-This says she, but the men do all of it too, apart from two of the little habits.
+This says she, but the men do all of it too, apart from two of the little habits. Bram has a body of his own, so he does things his way: he waddles, sits on a tree stump, hugs, drums on his belly to your music, eats honey during films, waters his moss and has his own dance. You can change his fur, moss, height and scarf. Dances you add yourself are for the women and men.
 
 - **Move around freely.** She floats above your other windows, and only her body catches clicks.
 - **React to you.** Stroke her head, poke her, or drag her somewhere else and let go.
@@ -29,7 +29,7 @@ This says she, but the men do all of it too, apart from two of the little habits
 - **Climb on your windows.** She jumps up, pulls herself onto the top edge, sits there swinging her legs, and rides along when you move the window. Drop her on an edge to seat her yourself. Windows with no room above them get a pull-up instead. She only knows where your windows are, not what is in them, and you can turn it off in Settings.
 - **Nudge you off social media.** Off until you turn it on. After 20 minutes of scrolling she turns her back until you stop. macOS asks you once for each browser. She checks the address of the page in front against a short list and forgets it. This works in Safari, Chrome, Brave, Edge, Arc, Vivaldi and Opera, but Firefox and Zen cannot be asked.
 - **Change her look.** Mix 22 haircuts, 7 fringe settings and 18 tie settings with 19 tops, patterns, hats, glasses, gloves, scarves, shoes and colours, on a woman or a man.
-- **Save your favourites.** There are 20 ready-made looks, or press Surprise Me and save the result as a preset.
+- **Save your favourites.** There are 21 ready-made looks, or press Surprise Me and save the result as a preset.
 - **Suit you.** Settings has her size, speech bubbles, the timer sound, opening when you log in, and the folder with your dances.
 
 ## Try it
@@ -69,7 +69,7 @@ This gets the latest version, rebuilds the app and opens it again. Your saved lo
 
 ### Where things are
 
-- `mac/Sources`: the character. `Body`, `Hair`, `Salon`, `Outfit` and `Wardrobe` build her, `Mascot` decides what she does, `Swing` and `Skin` make her move smoothly.
+- `mac/Sources`: the character. `Body`, `Hair`, `Salon`, `Outfit` and `Wardrobe` build her, `Creature` and `Bram` are the companions, `Mascot` decides what everyone does, `Swing` and `Skin` make her move smoothly.
 - `mac/App`: the menu and the welcome, settings and customise windows.
 - `mac/Tests`: the checks.
 - `demo`: the video above.

@@ -66,7 +66,7 @@ struct SettingsView: View {
                             Button("Choose…", action: chooseDances)
                         } label: {
                             Text("Dances folder")
-                            Text(preferences.dances == 0 ? "No dances \(words.they) knows were found." : preferences.dances == 1 ? "1 dance \(words.they) knows." : "\(preferences.dances) dances \(words.they) knows.")
+                            Text(words == .companion ? "\(her.name) has his own dance. These are for the women and men." : preferences.dances == 0 ? "No dances \(words.they) knows were found." : preferences.dances == 1 ? "1 dance \(words.they) knows." : "\(preferences.dances) dances \(words.they) knows.")
                         }
                         Button("Show Welcome Again", action: welcome)
                     }

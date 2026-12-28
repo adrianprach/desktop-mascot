@@ -24,9 +24,15 @@ struct Pose {
     }
 }
 
+extension Gender {
+    /// The movements that can be asked for. A companion has no hips or hands to put anywhere.
+    func does(_ m: Mode) -> Bool { self != .companion || ![.think, .hips, .behind].contains(m) }
+}
+
 enum Mode: String { case idle, walk, held, fall, wave, stretch, spin, sulk, sleep, sit, chair, yawn, dance, routine, bow, think, hips, behind, own, habit, leap, hang, ledge }
 
-/// What she is doing and where. Positions are screen points; other lengths and speeds are in body heights.
+/// What she is doing and where: the deciding, the same for everyone. How a person looks doing it is worked out here too; a companion is told the `Moment` and does its own.
+/// Positions are screen points; other lengths and speeds are in body heights.
 final class Mascot {
     let stage: Stage
     private var lines: Look.Lines { stage.style.nature.lines }
@@ -105,9 +111,11 @@ final class Mascot {
     var habits: [Habit] { Habit.little.filter { $0.suits(stage.style.gender) } }
     private var tall: CGFloat { CGFloat(stage.style.height.scale) }
     /// How far her head has come down, in body heights.
-    var sunk: CGFloat { CGFloat(mix(0.30, 0.227, perch) * smooth(0, 1, seat)) * tall }
+    var sunk: CGFloat { stage.companion.map { mode == .ledge ? 0 : $0.sunk(smooth(0, 1, seat), raised: perch > 0.5) } ?? CGFloat(mix(0.30, 0.227, perch) * smooth(0, 1, seat)) * tall }
     /// The middle of her head when she stands.
-    var brow: CGFloat { stage.body.brow }
+    var brow: CGFloat { stage.being.brow }
+    /// Where they doze off: people on the chair, companions down on the floor.
+    private var bed: Mode { stage.companion == nil ? .chair : .sit }
     private var sitting: Mode { !seated ? .idle : onChair ? .chair : .sit }
     func say(_ lines: [String], always: Bool = false) {
         guard always || (chatty && !hushed) else { return }
@@ -118,8 +126,12 @@ final class Mascot {
 
     // MARK: Touch
 
-    func overHead(_ p: CGPoint) -> Bool { hypot(p.x - feet.x, p.y - feet.y - (brow - sunk) * height) < 0.125 * height }
+    func overHead(_ p: CGPoint) -> Bool {
+        if let c = stage.companion { return hypot(p.x - feet.x, p.y - feet.y - (brow - sunk) * height) < c.girth * height }
+        return hypot(p.x - feet.x, p.y - feet.y - (brow - sunk) * height) < 0.125 * height
+    }
     func over(_ p: CGPoint) -> Bool {
+        if let c = stage.companion { return overHead(p) || (abs(p.x - feet.x) < c.girth * height && p.y > feet.y && p.y < feet.y + (brow - sunk) * height) }
         let x = abs(p.x - feet.x) / height / tall, y = (p.y - feet.y) / height
         let hem = 0.33 * tall - sunk
         return overHead(p) || (y > 0 && y <= hem && x < 0.105) || (y > hem && y < 0.76 * tall - sunk && x < 0.165)
@@ -180,7 +192,7 @@ final class Mascot {
         say(lines.hello)
     }
     /// Change one thing about her on the spot, while she is being customised.
-    func wear(_ style: Style) { stage.wear(style); stage.body.show(face); quiet = 0 }
+    func wear(_ style: Style) { stage.wear(style); stage.being.show(face); quiet = 0 }
     func perform(_ m: Mode) { if aloft { comeDown { [unowned self] in enter(m) } } else { enter(m) } }
     /// Start a habit. Those on the chair wait until she sits.
     func perform(_ h: Habit) {
@@ -197,12 +209,12 @@ final class Mascot {
         guard mode != .held && mode != .fall else { return }
         quiet = 0
         if aloft { comeDown { [unowned self] in ask(m) }; return }
-        if m == .dance, let r = borrow(false) { perform(r); return }
+        if m == .dance, stage.companion == nil, let r = borrow(false) { perform(r); return }
         enter(seated && m == sitting ? .idle : m)
     }
     /// Dance along to a motion file, once it has been read.
     func perform(_ r: Routine) {
-        guard mode != .held && mode != .fall else { return }
+        guard mode != .held && mode != .fall && stage.companion == nil else { return }   // they are made for people
         if aloft { comeDown { [unowned self] in perform(r) }; return }
         quiet = 0; routine = r; step = 0; joining = 0
         enter(.routine)
@@ -214,26 +226,27 @@ final class Mascot {
         let edge = 0.25 * height, left = area.minX + edge, right = area.maxX - edge, corner = feet.x - left < right - feet.x ? left : right
         if abs(feet.x - corner) > 4 { walk(to: corner) } else { enter(.sit); side = corner == left ? 1 : -1 }
     }
+    private func or(_ m: Mode) -> Mode { stage.style.gender.does(m) ? m : .own }
     private func chooseNext() {
         nextMove = 4 + Float.random(in: 0...7)
         if late && Int.random(in: 0..<5) == 0 { enter(.yawn); return }
         if countdown?.kind == .timer && Int.random(in: 0..<3) == 0 { perform(Habit.clock); return }
-        if quiet > 300 { enter(.chair); yawnIn = 3; return }   // and then she nods off
+        if quiet > 300 { enter(bed); yawnIn = 3; return }   // and then she nods off
         if panes != nil && Int.random(in: 0..<7) == 0 && climb() { return }
-        if listening { switch Int.random(in: 0..<10) { case 0..<5: perform(Habit.listen); return; case 5: if let r = borrow(true) { perform(r) } else { enter(.dance) }; return; default: break } }
+        if listening { switch Int.random(in: 0..<10) { case 0..<5: perform(Habit.listen); return; case 5: if stage.companion == nil, let r = borrow(true) { perform(r) } else { enter(.dance) }; return; default: break } }
         switch Int.random(in: 0..<30) {
         case 0: enter(.wave)
         case 1: enter(.stretch)
         case 2: enter(.spin)
         case 3, 4: enter(.sit); if talk <= 0 && Int.random(in: 0..<3) == 0 { say(lines.sit) }
         case 5: enter(.yawn)
-        case 14: enter(.think)
-        case 15: enter(.hips)
-        case 16: enter(.behind)
+        case 14: enter(or(.think))
+        case 15: enter(or(.hips))
+        case 16: enter(or(.behind))
         case 19: enter(.own)
         case 17, 18: enter(.chair); if talk <= 0 && Int.random(in: 0..<3) == 0 { say(lines.chair) }
         case 20...27: perform(habits.filter { !$0.seated || Int.random(in: 0..<3) == 0 }.randomElement()!)
-        case 6: if let r = borrow(true) { let q = quiet; perform(r); quiet = q } else { enter(.dance) }
+        case 6: if stage.companion == nil, let r = borrow(true) { let q = quiet; perform(r); quiet = q } else { enter(.dance) }
         default:
             let edge = 0.25 * height
             let low = max(area.minX + edge, feet.x - 3 * height), high = min(area.maxX - edge, feet.x + 3 * height)
@@ -316,7 +329,7 @@ final class Mascot {
             if yawnIn <= 0 && happy <= 0 { yawnIn = 60; enter(.yawn) } else if restFor <= 0 { enter(.idle) }
         case .yawn:
             if time > 3.4 {
-                if quiet > 300 { if onChair && seated { enter(.sleep) } else { enter(.chair); yawnIn = 3 }; return }   // she only nods off on the chair
+                if quiet > 300 { if seated && onChair == (bed == .chair) { enter(.sleep) } else { enter(bed); yawnIn = 3 }; return }   // she only nods off on the chair
                 if Int.random(in: 0..<3) == 0 { say(lines.yawned) }
                 enter(sitting)
             }
@@ -349,7 +362,7 @@ final class Mascot {
         }
     }
     /// How high her hands are over her feet, in body heights.
-    private var hands: CGFloat { let b = stage.body; return CGFloat((b.hand[0].simdWorldPosition.y + b.hand[1].simdWorldPosition.y) / 2 + mix(0.055, -0.020, max(0, pull - 1))) }   // fingers over it while she hangs, palms on it once she is up
+    private var hands: CGFloat { stage.being.holdsAt(pull) }
 
     /// Hanging with straight arms (0), chin over the edge (1), or held up on straight arms (2).
     private var pull: Float {
@@ -373,6 +386,7 @@ final class Mascot {
         case .sora: (0.33, 4.6, 0.44)
         case .zephyr: (0.38, 5.0, 0.47)
         case .kaelen: (0.30, 4.2, 0.44)
+        case .bram: stage.companion?.gait ?? (0.30, 5.0, 0.40)
         }
     }
     /// Hands resting on her hips where a pocket would be: swing, out, elbow, elbow out.
@@ -388,7 +402,9 @@ final class Mascot {
     /// Dance beats a second.
     static let beat: Float = 1.9
 
+    /// One frame, on whichever body is on screen.
     private func animate(_ dt: Float) {
+        if let c = stage.companion { move(c, dt); return }
         var t = Pose()
         let h = Float(height), near = hypot(pointer.x - feet.x, pointer.y - feet.y - (brow - sunk) * height) < 0.62 * height
         peek = max(0, min(1, peek + (near ? 3 : -1.5) * dt))
@@ -425,6 +441,7 @@ final class Mascot {
             case .zephyr: t.tilt = 0; t.thigh = .zero; t.knee = .zero; t.armOut += SIMD2(repeating: 0.13); t.lean -= 0.05; t.curl = SIMD2(repeating: 1.7)   // planted, chest out, ready for a portrait
             case .kaelen:   // all his weight on one leg, a hand in his pocket
                 Mascot.set(&t, 0, Mascot.pocket); t.wrist[0] = 0.3; t.curl[0] = 1.6; t.tilt *= 1.2; t.lean -= 0.03
+            case .bram: break
             case .ponytail: t.tilt *= 0.72; t.thigh *= 0.5; t.knee *= 0.5; t.elbow -= SIMD2(repeating: 0.12); t.lean -= 0.02   // straight as a ruler
             }
         }
@@ -452,7 +469,7 @@ final class Mascot {
             t.twist = s * 0.07; t.lean = 0.05
             t.headPitch = 0.06 + abs(c) * 0.03
             switch nature {
-            case .original: break
+            case .original, .bram: break
             case .blazer:   // strolling, hands on her hips
                 for i in 0..<2 { Mascot.set(&t, i, Mascot.pocket) }
                 t.wrist = SIMD2(repeating: 0.3); t.curl = SIMD2(repeating: 1.6); t.lean = -0.03; t.twist = s * 0.10; t.headPitch -= 0.04
@@ -521,6 +538,7 @@ final class Mascot {
             case .sora: t.knee = .zero; t.lean -= 0.02
             case .zephyr: t.knee = .zero; t.lean -= 0.07; t.headPitch -= 0.06
             case .kaelen: t.knee = .zero; t.lean -= 0.08; t.headRoll -= 0.05
+            case .bram: break
             }
         case .leap:
             t.yaw = .pi; t.armOut = SIMD2(repeating: time > 0.25 ? 2.85 : 0.3); t.headPitch = -0.25
@@ -535,7 +553,7 @@ final class Mascot {
             k = 1 - exp(-14 * dt)
         case .ledge:
             // Hands on the edge beside her, legs swinging in turn.
-            let pace: Float = switch nature { case .original: 1.7; case .buns: 2.0; case .blazer: 1.9; case .mira: 1.6; case .ponytail: 2.2; case .pip: 3.0; case .bob: 4.2; case .rei: 1.8; case .sora: 1.5; case .zephyr: 1.9; case .kaelen: 1.4 }
+            let pace: Float = switch nature { case .original: 1.7; case .buns: 2.0; case .blazer: 1.9; case .mira: 1.6; case .ponytail: 2.2; case .pip: 3.0; case .bob: 4.2; case .rei: 1.8; case .sora: 1.5; case .zephyr: 1.9; case .kaelen: 1.4; case .bram: 2 }
             let on = smooth(0.9, 1, seat), far: Float = nature == .bob ? 0.55 : [.ponytail, .mira, .sora, .kaelen].contains(nature) ? 0.30 : 0.45, s = sin(clock * pace)
             t.yaw = side * 0.72; t.headYaw -= side * 0.40
             t.knee = SIMD2(-far * 0.75 + s * far, -far * 0.75 - s * far) * on
@@ -564,6 +582,7 @@ final class Mascot {
         case .own:
             let on = smooth(0, 0.5, time) * (1 - smooth(4.5, 5, time))
             switch nature {
+            case .bram: break
             case .original:
                 // Nods off on her feet, then starts awake.
                 let nod = smooth(0.3, 3.0, time) * (1 - smooth(3.3, 3.45, time))
@@ -672,18 +691,38 @@ final class Mascot {
         joining = max(0, min(1, joining + (mode == .routine ? dt / 0.5 : -dt / 0.4)))
         if joining == 0 && mode != .routine { routine = nil }
 
-        crouch *= exp(-5 * dt)
-        happy = max(0, happy - dt); surprise = max(0, surprise - dt); talk = max(0, talk - dt)
+        feel(dt)
         if happy > 0 {
             t.headRoll = sin(clock * 5) * 0.12; t.headPitch = 0.1; if !seated { t.armOut = SIMD2(repeating: 0.06) }
             e.happy = true; e.smile = 1
         }
+        react(&e, dt)
+        pose.ease(to: t, k)
+        fold(dt); dangle(dt)
+        let yaw = pose.yaw + spin
+        trail.toss = mode == .own && nature == .mira ? smooth(1.2, 1.4, time) * (1 - smooth(1.65, 1.95, time)) : 0
+        trail.follow(stage.body, at: V3(Float(feet.x) / h, Float(feet.y) / h, 0), clock: clock, dt: dt)
+
+        frameTime = dt; apply(yaw)
+        if e != face { face = e; stage.body.show(e) }
+    }
+
+    // MARK: Shared by every body
+
+    private func feel(_ dt: Float) {
+        crouch *= exp(-5 * dt)
+        happy = max(0, happy - dt); surprise = max(0, surprise - dt); talk = max(0, talk - dt)
+    }
+    /// Blinking, surprise and talking, over whatever the face was doing.
+    private func react(_ e: inout Expression, _ dt: Float) {
         blink -= dt
         if blink < -0.12 { blink = .random(in: 1.8...5) }
         if blink < 0 && surprise <= 0 { e.lid = 1 }
         if surprise > 0 || mode == .held || mode == .fall { e.wide = 1; e.mouth = max(e.mouth, 0.35) }
         if talk > 0 && mode != .stretch && mode != .yawn { e.mouth = sin(clock * 17) > 0 ? 0.55 : 0.1 }
-        pose.ease(to: t, k)
+    }
+    /// Sitting down and getting up.
+    private func fold(_ dt: Float) {
         let hurry: Float = mode == .held || mode == .fall ? 3.5 : 1.15
         // Floor or chair is settled while she stands, so changing from one to the other means getting up first.
         if seat == 0 { perch = seated && onChair ? 1 : 0 }
@@ -691,20 +730,34 @@ final class Mascot {
         chairIn = max(0, min(1, chairIn + (wanted ? 2.6 : mode == .held || mode == .fall ? -9 : -3.5) * dt))
         let down = settled && (perch == 0 || chairIn > 0.95 || mode == .ledge)
         seat = max(0, min(1, seat + (down ? 1.15 : -hurry) * dt))
-
+    }
+    private func dangle(_ dt: Float) {
         // Swinging from the pointer, like a pendulum hung at the head.
-        let vx = dt > 0 ? Float(feet.x - lastFeet.x) / h / dt : 0
+        let vx = dt > 0 ? Float(feet.x - lastFeet.x) / Float(height) / dt : 0
         let pull = mode == .held ? max(-0.42, min(0.42, -vx * 0.12)) : 0
         swingSpeed += ((pull - swing) * 70 - swingSpeed * 7) * dt
         swing += swingSpeed * dt
-
-        let yaw = pose.yaw + spin
         lastFeet = feet
-        trail.toss = mode == .own && nature == .mira ? smooth(1.2, 1.4, time) * (1 - smooth(1.65, 1.95, time)) : 0
-        trail.follow(stage.body, at: V3(Float(feet.x) / h, Float(feet.y) / h, 0), clock: clock, dt: dt)
-
-        frameTime = dt; apply(yaw)
-        if e != face { face = e; stage.body.show(e) }
+    }
+    private func shade() {
+        stage.shadow.opacity = CGFloat(max(0, 1 - Float(feet.y - area.minY) / Float(height) * 1.4))
+    }
+    /// Tell a companion what is going on. Everything about how it looks is up to its own body.
+    private func move(_ c: Creature, _ dt: Float) {
+        let h = Float(height), speed = dt > 0 ? SIMD2(Float(feet.x - lastFeet.x), Float(feet.y - lastFeet.y)) / h / dt : .zero
+        if mode == .walk { stride += dt * c.gait.steps }
+        feel(dt); fold(dt); dangle(dt)
+        routine = nil; joining = 0; phonesOn = 0
+        var e = Expression(), m = Moment()
+        m.mode = mode; m.habit = habit; m.time = time; m.clock = clock; m.dt = dt; m.seat = smooth(0, 1, seat); m.raised = perch > 0.5 && mode != .ledge
+        m.look = SIMD2(Float(pointer.x - feet.x) / h, Float(pointer.y - feet.y) / h - Float(brow - sunk))
+        m.stride = stride; m.heading = goal > feet.x ? 1 : -1; m.side = side; m.pull = mode == .hang ? pull : 0; m.crouch = crouch; m.spin = spin; m.swing = swing; m.speed = speed; m.happy = happy > 0; m.listening = listening
+        c.act(m, &e); react(&e, dt)
+        if happy > 0 || e.happy { e.lid = 0 }
+        stage.props.dial = countdown.map { Float($0.left(now()) / $0.length) }; stage.props.now = now()
+        stage.props.clock(mode == .habit && habit == .clock, at: c.clockAt, turn: c.whole.simdWorldOrientation, size: c.size * 1.35, dt: dt)
+        stage.shadow.simdPosition = V3(0, -Float(feet.y - area.minY) / Float(height) - 0.036, -0.6); shade()
+        if e != face { face = e; c.show(e) }
     }
 
     private let euler = SCNNode()
@@ -785,6 +838,6 @@ final class Mascot {
         b.phones.isHidden = phonesOn <= 0; b.phones.simdScale = V3(1 + 0.35 * (1 - phonesOn), 1, 1)   // pulled apart to go on
         b.setHair(trail.locks); b.setTie(trail.tie)
         stage.shadow.simdPosition = V3(joining > 0 ? b.root.simdPosition.x * joining : 0, -Float(feet.y - area.minY) / Float(height) - 0.036, -0.6)
-        stage.shadow.opacity = CGFloat(max(0, 1 - Float(feet.y - area.minY) / Float(height) * 1.4))
+        shade()
     }
 }

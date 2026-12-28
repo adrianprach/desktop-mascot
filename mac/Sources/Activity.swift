@@ -117,6 +117,7 @@ extension Look {
         case .sora: ("A fine choice.", "Shall I dim the lights?", "I'll keep you company. Quietly.")
         case .zephyr: ("My battle hymn!", "I root for the villain.", "We toil together. In darkness.")
         case .kaelen: ("Now that's a record.", "Seen it. Go on, though.", "Paperwork. I know the feeling.")
+        case .bram: ("My belly knows this one.", "A story! I brought honey.", "You work. I'll read by you.")
         }
         return switch a { case .music: [music]; case .watching: [watching]; case .working: [working]; case .presenting: [] }
     }

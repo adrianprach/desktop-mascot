@@ -43,7 +43,7 @@ struct WelcomeView: View {
             Picker("Type", selection: Binding(get: { who.gender }, set: { g in if g != who.gender { who = Look.allCases.first { $0.gender == g }! } })) {
                 ForEach(Gender.allCases, id: \.self) { Text($0.label).tag($0) }
             }
-            .pickerStyle(.segmented).labelsHidden().controlSize(.large).frame(width: 240).frame(width: 920).offset(y: 88).zIndex(4)
+            .pickerStyle(.segmented).labelsHidden().controlSize(.large).frame(width: 330).frame(width: 920).offset(y: 88).zIndex(4)
             ForEach(Array(cast.enumerated()), id: \.element) { i, look in
                 let on = look == who
                 Figure(image: Portrait.of(look, waving: on), unit: unit, feet: CGPoint(x: middle(i), y: on ? 504 : 488)).zIndex(on ? 1 : 0).transaction { $0.animation = nil }
@@ -79,9 +79,9 @@ struct WelcomeView: View {
             Figure(image: Portrait.of(who, waving: true), unit: 461, feet: CGPoint(x: 236, y: 565))
             VStack(alignment: .leading, spacing: 18) {
                 Text("\(words.They)’s on your desktop").font(.display(46)).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
-                tip("Stroke \(words.their) head", "Move the pointer over \(words.their) hair. Click to poke \(words.them) instead.")
+                tip("Stroke \(words.their) head", "Move the pointer over \(words.their) \(words == .companion ? "moss" : "hair"). Click to poke \(words.them) instead.")
                 tip("Pick \(words.them) up", "Drag \(words.them) anywhere on the screen and let go.")
-                tip("Right-click \(words.them) for the rest", "Outfits, dances, timers and settings. It’s in the menu bar too.")
+                tip("Right-click \(words.them) for the rest", "\(words == .companion ? "Colours, moves" : "Outfits, dances"), timers and settings. It’s in the menu bar too.")
             }
             .frame(width: 472, alignment: .leading).offset(x: 400, y: 58)
             VStack(spacing: 12) {

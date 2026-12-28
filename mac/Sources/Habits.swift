@@ -7,10 +7,16 @@ enum Habit: String, CaseIterable {
     case reach, prop, pen, steeple, trace, rest
     case paper, study, clock
     case listen, popcorn
-    /// The ones she does unprompted. The last two go with your music and films.
+    /// Only for companions.
+    case scratch, sniff, water, acorn
+    /// The ones that come unasked, for whoever they suit. Listening and popcorn go with your music and films.
     static let little = allCases.filter { $0 != .listen && $0 != .popcorn }
-    /// Twirling hair and checking nails are only offered to the women.
-    func suits(_ who: Gender) -> Bool { who == .female || (self != .twirl && self != .nails) }
+    private static let wild: [Habit] = [.scratch, .sniff, .water, .acorn]
+    /// Twirling hair and checking nails are only offered to the women. A companion has paws, so it does its own.
+    func suits(_ who: Gender) -> Bool {
+        if who == .companion { return Habit.wild.contains(self) || [.sigh, .tilt, .stare, .shiver, .study, .clock, .listen, .popcorn].contains(self) }
+        return !Habit.wild.contains(self) && (who == .female || (self != .twirl && self != .nails))
+    }
     func label(_ who: Gender) -> String {
         switch self {
         case .sigh: "Sigh"
@@ -23,7 +29,7 @@ enum Habit: String, CaseIterable {
         case .turn: "Turn a Marble Over"
         case .stare: "Zone Out"
         case .can: "Have a Warm Drink"
-        case .shiver: "Shiver"
+        case .shiver: who == .companion ? "Shake Himself" : "Shiver"
         case .nails: "Check \(who.Their) Nails"
         case .reach: "Stretch on the Chair"
         case .prop: "Rest \(who.Their) Chin"
@@ -32,10 +38,14 @@ enum Habit: String, CaseIterable {
         case .trace: "Trace the Desk"
         case .rest: "Slump on the Desk"
         case .paper: "Read the Newspaper"
-        case .study: "Study"
+        case .study: who == .companion ? "Read a Book" : "Study"
         case .clock: "Show the Clock"
-        case .listen: "Listen to Music"
-        case .popcorn: "Eat Popcorn"
+        case .listen: who == .companion ? "Drum on His Belly" : "Listen to Music"
+        case .popcorn: who == .companion ? "Eat Honey" : "Eat Popcorn"
+        case .scratch: "Scratch an Ear"
+        case .sniff: "Sniff the Air"
+        case .water: "Water His Moss"
+        case .acorn: "Find an Acorn"
         }
     }
     var seated: Bool { [.reach, .prop, .pen, .steeple, .trace, .rest, .paper, .study, .popcorn].contains(self) }
@@ -121,6 +131,7 @@ enum Habit: String, CaseIterable {
         case .phone:
             take(0, "phone"); let flick = powf(max(0, sin(clock * 1.7)), 6)
             t.lift[0] += flick * 0.05; t.headPitch = 0.20 + flick * 0.01; t.headYaw = -0.16; t.headRoll = -0.04; e.gaze = SIMD2(-0.5, -1)
+        case .scratch, .sniff, .water, .acorn: break   // see Bram.swift
         case .lean:
             let on = during(0, 3.8, 0.45)
             t.armSwing = SIMD2(repeating: -0.433); t.armOut = SIMD2(repeating: -0.020); t.elbow = SIMD2(repeating: -0.090); t.elbowOut = SIMD2(repeating: -0.796)
@@ -264,12 +275,27 @@ final class Props {
     private static func print(_ image: CGImage) -> SCNMaterial {
         let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = image; m.diffuse.mipFilter = .linear; m.diffuse.maxAnisotropy = 8; return m
     }
-    func place(_ habit: Habit?, body b: Body, time: Float, clock: Float, yaw: Float, dt: Float) {
-        let want: [Bool] = [habit == .phone, habit == .can, habit == .turn || habit == .examine, habit == .pen || habit == .study, habit?.desk ?? false, habit == .pen || habit == .study, habit == .paper, habit == .clock, habit == .popcorn]
+    /// All away at once.
+    func clear() { for (i, n) in items.enumerated() { here[i] = 0; n.isHidden = true } }
+    private func appear(_ want: [Bool], _ size: Float, _ dt: Float) {
         for (i, n) in items.enumerated() {
             here[i] = max(0, min(1, here[i] + (want[i] ? 3 : -5) * dt)); n.isHidden = here[i] <= 0
-            let g = here[i] >= 1 ? 1 : 1 + 2.7 * powf(here[i] - 1, 3) + 1.7 * powf(here[i] - 1, 2); n.simdScale = V3(repeating: max(0.01, g) * b.size)
+            let g = here[i] >= 1 ? 1 : 1 + 2.7 * powf(here[i] - 1, 3) + 1.7 * powf(here[i] - 1, 2); n.simdScale = V3(repeating: max(0.01, g) * size)
         }
+    }
+    private func setClock() {
+        let time = Calendar.current.dateComponents([.hour, .minute], from: now), minute = time.hour! % 12 * 60 + time.minute!
+        let want = dial.map { 10000 + Int(($0 * 240).rounded(.up)) } ?? minute
+        if want != drawn { drawn = want; face.geometry!.materials = [Props.print(Press.dial(left: dial, minute: minute))] }
+    }
+    /// Only the clock, for paws of any kind.
+    func clock(_ shown: Bool, at p: V3, turn q: simd_quatf, size: Float, dt: Float) {
+        appear(items.map { shown && $0 === watch }, size, dt)
+        if !watch.isHidden { watch.simdPosition = p; watch.simdOrientation = q * simd_quatf(angle: -0.12, axis: V3(1, 0, 0)); setClock() }
+    }
+    func place(_ habit: Habit?, body b: Body, time: Float, clock: Float, yaw: Float, dt: Float) {
+        let want: [Bool] = [habit == .phone, habit == .can, habit == .turn || habit == .examine, habit == .pen || habit == .study, habit?.desk ?? false, habit == .pen || habit == .study, habit == .paper, habit == .clock, habit == .popcorn]
+        appear(want, b.size, dt)
         let q = simd_quatf(angle: yaw, axis: V3(0, 1, 0)); for n in [desk, book] { n.simdOrientation = q; n.simdPosition = .zero }
         /// A spot in her hand, from the wrist: back of the hand, up the arm, toward the thumb.
         func spot(_ i: Int, _ p: V3) -> V3 { b.hand[i].simdConvertPosition(V3(p.x * (i == 0 ? -1 : 1), p.y, p.z), to: nil) }
@@ -296,9 +322,7 @@ final class Props {
         }
         if !watch.isHidden {
             watch.simdPosition = (spot(0, V3(-0.012, -0.050, 0)) + spot(1, V3(-0.012, -0.050, 0))) / 2; watch.simdOrientation = q * simd_quatf(angle: -0.12, axis: V3(1, 0, 0))
-            let time = Calendar.current.dateComponents([.hour, .minute], from: now), minute = time.hour! % 12 * 60 + time.minute!
-            let want = dial.map { 10000 + Int(($0 * 240).rounded(.up)) } ?? minute
-            if want != drawn { drawn = want; face.geometry!.materials = [Props.print(Press.dial(left: dial, minute: minute))] }
+            setClock()
         }
         if !tub.isHidden { tub.simdOrientation = q; tub.simdPosition = spot(0, V3(-0.012, -0.055, 0)) + q.act(V3(0.044, 0.006, 0.004)) * b.size }
         if !pen.isHidden && habit == .study {

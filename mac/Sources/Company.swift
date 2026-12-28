@@ -71,7 +71,7 @@ extension Mascot {
         onRing()
     }
     /// What she does at the desk while you work: mostly writing.
-    var studying: Habit { [.study, .study, .pen, .prop, .trace].randomElement()! }
+    var studying: Habit { stage.companion != nil ? .study : [.study, .study, .pen, .prop, .trace].randomElement()! }
 
     /// Remark on one thing at a time, and only while somebody is there.
     func notice(_ s: Senses) {
@@ -117,6 +117,8 @@ extension Look {
             morning: ["The sun. We meet again."], night: ["My hour. Not yours. Sleep."], back: ["The chosen one returns!"], battery: ["Its power fades. The charger!"], charged: ["Unlimited... well. Some power."])
         case .kaelen: Notes(timer: ["Clock's ticking. Always is."], ring: ["Time's up, kid.", "That's the bell."], focus: ["Eyes down. I'll watch the door."], rest: ["Take five. Stretch those knees."], again: ["Back on the case."],
             morning: ["Morning. Allegedly."], night: ["Nothing good happens this late. Bed."], back: ["Knew you'd show."], battery: ["Running on fumes. Like me."], charged: ["Good as new. Lucky machine."])
+        case .bram: Notes(timer: ["I'll hold the clock. Big paws."], ring: ["It's time! I think.", "The clock did its thing."], focus: ["You do yours. I have a book."], rest: ["Stretch like a bear. Like this."], again: ["Back to our page."],
+            morning: ["Morning. The dew was good today."], night: ["Even the owls say it's late."], back: ["You're back! The moss missed you."], battery: ["Your machine wants its honey."], charged: ["Mm. Full belly."])
         }
     }
 }

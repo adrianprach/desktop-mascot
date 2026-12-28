@@ -1,16 +1,20 @@
 import SceneKit
 
-/// Scene and camera. One unit is the character's height, and the floor is at zero.
+/// Scene and camera. One unit is a person's height, and the floor is at zero.
 final class Stage {
     let scene = SCNScene()
-    private(set) var body: Body
-    var style: Style { body.style }
+    private(set) var being: Being
+    /// Her body, for whatever only makes sense on a person. A companion has none.
+    var body: Body { being as! Body }
+    var companion: Creature? { being as? Creature }
+    var style: Style { being.style }
+    private static func make(_ style: Style) -> Being { style.gender == .companion ? Creature.make(style) : Body(style) }
     let camera = SCNNode(), chair = Chair(), props = Props()
     let shadow = SCNNode(geometry: SCNPlane(width: 0.32, height: 0.045))
     init(_ style: Style = Look.original.style) {
-        body = Body(style)
+        being = Stage.make(style)
         scene.background.contents = NSColor.clear
-        scene.rootNode.addChildNode(body.root)
+        scene.rootNode.addChildNode(being.root)
         let soft = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { _ in
             NSGradient(colors: [NSColor(white: 0, alpha: 0.38), NSColor(white: 0, alpha: 0.26), .clear])!.draw(in: NSBezierPath(ovalIn: NSRect(x: 0, y: 0, width: 64, height: 64)), relativeCenterPosition: .zero)
             return true
@@ -24,17 +28,22 @@ final class Stage {
         c.zNear = 0.1; c.zFar = 20
         camera.camera = c
         scene.rootNode.addChildNode(camera)
-        frame(below: 0.08, height: 1.2)
+        frame(below: 0.08, height: 1.2); settle()
+    }
+    /// A companion brings its own seat and things to hold, and casts a wider shadow.
+    private func settle() {
+        shadow.simdScale = V3(companion == nil ? 1 : 1.35, 1, 1)
+        if companion != nil { chair.node.isHidden = true; props.clear() }
     }
     func wear(_ look: Look) { wear(look.style) }
     /// Change her looks. Building takes about 0.2 s and a build holds some 100 MB, so only the one she wears is kept.
     func wear(_ style: Style) {
-        guard style != body.style else { return }
-        if style.build == body.style.build { body.restyle(style); return }
-        let next = Body(style)
-        body.root.removeFromParentNode()
-        body = next
-        scene.rootNode.addChildNode(next.root)
+        guard style != being.style else { return }
+        if style.build == being.style.build { being.restyle(style); return }
+        let next = Stage.make(style)
+        being.root.removeFromParentNode()
+        being = next
+        scene.rootNode.addChildNode(next.root); settle()
     }
     /// Show `height` units, starting `below` units under the floor.
     func frame(below: CGFloat, height: CGFloat) {

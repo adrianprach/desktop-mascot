@@ -10,7 +10,7 @@ Add notes for this project below.
 
 ## This project
 
-`mac/` is the floating desktop version: a Swift app, separate from Clay, with all eleven characters in jointed 3D (right-click or menu bar > Character). The Clay game still uses the flat drawings.
+`mac/` is the floating desktop version: a Swift app, separate from Clay, with all twelve characters in jointed 3D (right-click or menu bar > Character). The Clay game still uses the flat drawings.
 
 - `mac/update.sh` is for people who cloned the project: it pulls, builds without the checks and reopens the app. Run the full `build.sh` before pushing.
 - `mac/build.sh` tests and builds `mac/openwaifu.app`. `Sources/Look.swift` lists the characters: colours, face, lines. `Body.swift` is the skeleton and body they share plus Original's uniform, `Hair.swift` all the hair, `Outfit.swift` the other four outfits, `Face.swift` the drawn face, `Mascot.swift` the behaviour (she kneels to sit; `seat` folds the legs and the skirt shader's `lap` keeps them covered), `Window.swift` the see-through window.
@@ -24,7 +24,7 @@ Add notes for this project below.
 
 ### Clay game
 
-openwaifu is a desktop mascot with eleven switchable characters: five from `art/character-sheet.webp`, plus Pip and Mira (Mira and the four men only in `mac/`). The bundle id stays `local.desktop-mascot`, because presets are saved under it. Keep them innocent, platonic companions.
+openwaifu is a desktop mascot with twelve switchable characters: five from `art/character-sheet.webp`, plus Pip and Mira (Mira, the four men and Bram only in `mac/`). The bundle id stays `local.desktop-mascot`, because presets are saved under it. Keep them innocent, platonic companions.
 
 - `python3 tools/cut_sheet.py` cuts the views out of the sheet; `python3 tools/make_faces.py` then makes the closed and happy eyes and the picker portraits.
 - `src/mascot/cast.ts` lists the characters and their lines. `figure.ts` draws and bends a drawing. `behavior.ts` holds the moods and reactions.
@@ -61,7 +61,8 @@ Keeping you company (`Company.swift`): `Countdown` ends at a wall-clock `Date`, 
 
 Men (`Style.gender`, "Type" in Customise): women and men share the skeleton, so every move works for both. Ask `man` in `Body` or `style.gender`, never which character. It sets the build (`trim`, `sleeve`, `headSize`, the jaw rows, leaner legs in `attach`), the drawn face, the words (`Gender.they/them/their`, use them in any text about whoever is on screen) and which habits come unasked (`Habit.suits`). The women must stay pixel for pixel the same when something for men changes. Rei, Sora, Zephyr and Kaelen follow the user's own sheet; new looks go at the end of `Look`. Their coats (`Top.open`), boots, extra locks and dark lenses are in `Coats.swift` and anyone can wear them. A coat's lining, and seams that must go when he sits, use the `inner` material, hidden on a chair; Zephyr's cape hangs on `fall`, which gathers up. `Body.legRoom` keeps swung legs inside every long top, as `skirtCover` does for skirts.
 
-The plan is three kinds: female, male and companions (animals and creatures, on joints of their own). The first companion is Bram, a mossy bear, still to come; his design is in `.agents/designs`.
+Companions (`Gender.companion`): animals and creatures on joints of their own. `Mascot` decides for everyone; how it looks is up to the body, a `Being` (`Creature.swift`): `Body` for people, a `Creature` for companions. A creature gets a `Moment` each frame and poses itself. Use `stage.being` for what everyone has; `stage.body` only exists for people and crashes on a companion. For another companion: subclass `Creature`, add it to `Creature.make` and at the end of `Look`, and let `Gender.does` and `Habit.suits` say what it can do. People must stay as they are when something changes for companions. `Look.people` leaves companions out.
+Bram (`Bram.swift`) is an original mossy bear; keep him away from Totoro, whom the user's sheet showed. His arms have no elbow: poses give a target for each paw and `reach` turns and stretches the arm. His stump takes the place of the chair, but he falls asleep on the floor. Of his `Style` only fur (`topColour`), moss (`skirtColour`), scarf, its colour and height count, and `.original` means as designed. His checks are in `mac/Tests/companion.swift`.
 
 Names: the characters are Noa (`original`), Remy (`blazer`), Plum (`buns`), Juno (`bob`), Tess (`ponytail`), Pip and Mira. Only `Look.label` has the names; the raw values stay, because saved presets use them. Haircuts keep descriptive names. Noa wears the look the user settled on (white pinafore, canvas shoes, short). `Style.sailor` is her drawn uniform: the comparison tools use it and it fills gaps in older presets, so leave it as it is.
 

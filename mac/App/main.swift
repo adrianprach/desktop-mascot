@@ -70,6 +70,7 @@ final class App: NSObject, NSApplicationDelegate {
         for (i, p) in closet.all.enumerated() {
             if i == 0 { cast.addItem(.sectionHeader(title: "Female")) }
             if i == Look.allCases.firstIndex(where: { $0.gender == .male }) { cast.addItem(.sectionHeader(title: "Male")) }
+            if i == Look.allCases.firstIndex(where: { $0.gender == .companion }) { cast.addItem(.sectionHeader(title: "Companion")) }
             if i == Look.allCases.count { cast.addItem(.sectionHeader(title: "Outfits")) }
             if i == Closet.starters.count { cast.addItem(.sectionHeader(title: "Your Presets")) }
             let entry = cast.addItem(withTitle: p.name, action: #selector(pickCharacter), keyEquivalent: ""); entry.target = self; entry.tag = i
@@ -79,14 +80,14 @@ final class App: NSObject, NSApplicationDelegate {
         item("Customise…", #selector(customise)); item("Settings…", #selector(showSettings))
         if floater.mascot.mode == .routine { item("Stop Dancing", #selector(stopDance)) }
         let moves = NSMenu(), ask = m.addItem(withTitle: "Ask \(words.Them) To", action: nil, keyEquivalent: "")
-        for (i, move) in App.moves.enumerated() {
-            let title = floater.mascot.seated && move.1 == (floater.mascot.onChair ? .chair : .sit) ? "Stand Up" : move.0
+        for (i, move) in App.moves.enumerated() where words.does(move.1) {
+            let title = floater.mascot.seated && move.1 == (floater.mascot.onChair ? .chair : .sit) ? "Stand Up" : words == .companion && move.1 == .chair ? "Sit on a Stump" : words == .companion && move.1 == .own ? "Give a Hug" : move.1 == .own ? "Do \(words.Their) Own Pose" : move.0
             let entry = moves.addItem(withTitle: title, action: #selector(askHer), keyEquivalent: ""); entry.target = self; entry.tag = i
         }
         if preferences.climbs { let up = moves.addItem(withTitle: floater.mascot.aloft ? "Come Down" : "Climb a Window", action: #selector(climb), keyEquivalent: ""); up.target = self }
         let small = NSMenu(), more = moves.addItem(withTitle: "Little Habits", action: nil, keyEquivalent: ""); more.submenu = small
         for (i, h) in Habit.allCases.enumerated() where h.suits(words) { let entry = small.addItem(withTitle: h.label(words), action: #selector(askHabit), keyEquivalent: ""); entry.target = self; entry.tag = i }
-        let dances = Dance.here
+        let dances = words == .companion ? [] : Dance.here   // made for people
         if !dances.isEmpty { moves.addItem(.separator()) }
         for (i, d) in dances.enumerated() {
             let entry = moves.addItem(withTitle: "\(d.title) (\(d.credit))", action: #selector(dance), keyEquivalent: ""); entry.target = self; entry.tag = i

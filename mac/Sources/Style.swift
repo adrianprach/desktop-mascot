@@ -137,11 +137,11 @@ enum Height: String, Choice { case short, medium, tall
     var scale: Float { switch self { case .short: 0.95; case .medium: 1; case .tall: 1.05 } }
 }
 
-/// The build of the body and face, and the words for it. Both share one skeleton, so every move works for either.
-enum Gender: String, Choice { case female, male
-    var they: String { self == .male ? "he" : "she" }
-    var them: String { self == .male ? "him" : "her" }
-    var their: String { self == .male ? "his" : "her" }
+/// The three types of character, and the words for them. Women and men share one skeleton, so every move works for either. Companions are creatures with bodies of their own.
+enum Gender: String, Choice { case female, male, companion
+    var they: String { self == .female ? "she" : "he" }
+    var them: String { self == .female ? "her" : "him" }
+    var their: String { self == .female ? "her" : "his" }
     var They: String { they.capitalized }
     var Them: String { them.capitalized }
     var Their: String { their.capitalized }
@@ -161,11 +161,21 @@ struct Style: Hashable, Codable {
     var nature: Look
 
     /// The parts that need her built again. A new face, height or nature does not.
-    var build: Style { var s = self; s.eyes = .calm; s.eyeColour = .slate; s.brows = .level; s.mouth = .flat; s.height = .medium; s.nature = .original; s.plaster = plaster && legs != .tights; return s }
+    var build: Style {
+        // A companion has only its fur, moss and scarf.
+        if gender == .companion { var s = nature.style; s.topColour = topColour; s.skirtColour = skirtColour; s.scarf = scarf; if scarf { s.extraColour = extraColour }; return s }
+        var s = self; s.eyes = .calm; s.eyeColour = .slate; s.brows = .level; s.mouth = .flat; s.height = .medium; s.nature = .original; s.plaster = plaster && legs != .tights; return s
+    }
+    /// Three colours that tell it apart in a list.
+    var dots: [V3] { gender == .companion ? [topColour.tone ?? rgb(150, 104, 72), skirtColour.tone ?? rgb(124, 146, 78), scarf ? extraColour.dot : rgb(192, 82, 66)] : [hairColour.dot, topColour.tone ?? top.cloth, eyeColour.dot] }
 
-    /// Anything at all, but still a woman or a man as before.
+    /// Anything at all, but still a woman, a man or a companion as before.
     static func surprise(_ gender: Gender = .female) -> Style {
         func any<T: Choice>(_: T.Type) -> T { T.allCases.randomElement()! }
+        if gender == .companion {
+            var s = Look.allCases.filter { $0.gender == .companion }.randomElement()!.style
+            s.topColour = any(ClothColour.self); s.skirtColour = any(ClothColour.self); s.scarf = Bool.random(); s.extraColour = any(ClothColour.self); s.height = any(Height.self); return s
+        }
         func who() -> Look { Look.allCases.filter { $0.gender == gender }.randomElement()! }
         return Style(hair: any(Hair.self), fringe: Bool.random() ? any(Fringe.self) : .original, tied: Bool.random() ? any(Tied.self) : .original, tufts: Bool.random(), hairColour: any(HairColour.self), eyes: any(EyeShape.self), eyeColour: any(EyeColour.self), brows: any(Brows.self), mouth: any(Mouth.self), plaster: .random(in: 0..<5) == 0,
                      top: any(Top.self), topColour: any(ClothColour.self), topPattern: Int.random(in: 0..<3) == 0 ? any(Pattern.self) : .plain, bottom: gender == .male ? [.trousers, .trousers, .shorts].randomElement()! : any(Bottom.self), skirtColour: any(ClothColour.self), bottomPattern: Int.random(in: 0..<4) == 0 ? any(Pattern.self) : .plain, wornHem: .random(in: 0..<5) == 0, legs: any(Legwear.self), legColour: any(LegColour.self), bandage: .random(in: 0..<5) == 0,
@@ -191,6 +201,8 @@ extension Look {
         case .sora: Style(hair: .shoulderTail, fringe: .curtain, hairColour: .white, eyes: .gentle, eyeColour: .green, brows: .level, mouth: .smile, top: .officer, bottom: .trousers, skirtColour: .grey, legs: .short, legColour: .charcoal, shoes: .loafers, shoeColour: .espresso, glasses: true, gender: .male, nature: self)
         case .zephyr: Style(hair: .spiky, fringe: .side, hairColour: .silver, eyes: .sharp, eyeColour: .red, brows: .stern, mouth: .smirk, top: .caped, bottom: .trousers, skirtColour: .black, legs: .short, legColour: .charcoal, shoes: .strapped, shoeColour: .black, gloves: true, gender: .male, nature: self)
         case .kaelen: Style(hair: .swept, fringe: .back, hairColour: .black, eyes: .sly, eyeColour: .amber, brows: .raised, mouth: .smirk, top: .longcoat, bottom: .trousers, skirtColour: .black, legs: .short, legColour: .charcoal, shoes: .strapped, shoeColour: .black, glasses: true, shades: true, gloves: true, gender: .male, nature: self)
+        // Of a companion's style only the fur (`topColour`), moss (`skirtColour`), scarf, height and nature count.
+        case .bram: Style(hair: .crop, hairColour: .brown, eyes: .dots, eyeColour: .stone, brows: .soft, mouth: .cat, top: .tee, skirtColour: .original, legs: .short, legColour: .umber, shoes: .boots, shoeColour: .brown, extraColour: .mustard, gender: .companion, nature: self)
         }
     }
 }
@@ -210,6 +222,7 @@ extension Style {
         legs = read(.legs, legs); legColour = read(.legColour, legColour); bandage = read(.bandage, bandage); shoes = read(.shoes, shoes); shoeColour = read(.shoeColour, shoeColour)
         headwear = read(.headwear, headwear); glasses = read(.glasses, glasses); shades = read(.shades, shades); gloves = read(.gloves, gloves); scarf = read(.scarf, scarf); apron = read(.apron, apron); extraColour = read(.extraColour, extraColour)
         gender = read(.gender, gender); height = read(.height, height); nature = read(.nature, nature)
+        if (gender == .companion) != (nature.gender == .companion) { if gender == .companion { nature = .bram } else { nature = .original } }   // a creature keeps to its own ways, and a person to a person's
     }
 }
 

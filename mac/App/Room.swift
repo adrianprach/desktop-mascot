@@ -55,12 +55,13 @@ extension Look {
         case .sora: return (c(0xa9c6d6), c(0x6a4c8c))
         case .zephyr: return (c(0xb9d0cf), c(0x8a4a58))
         case .kaelen: return (c(0xe6cf94), c(0x2f6148))
+        case .bram: return (c(0xd6cfae), c(0x4f6b3f))
         }
     }
 }
 extension Style {
     /// The top of her head, in body heights.
-    var crown: CGFloat { 0.95 * CGFloat(height.scale) + headwear.tall }
+    var crown: CGFloat { gender == .companion ? 0.88 * CGFloat(height.scale) : 0.95 * CGFloat(height.scale) + headwear.tall }
 }
 extension Color {
     static let ink = Color(.sRGB, red: 0.14, green: 0.10, blue: 0.13), paper = Color(.sRGB, red: 1, green: 0.99, blue: 0.97), wine = Color(.sRGB, red: 0.65, green: 0.20, blue: 0.27)

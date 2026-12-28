@@ -62,6 +62,7 @@ extension Look {
         case .sora: (["Twenty minutes of that. Shall we stop?"], ["There. Much better."])
         case .zephyr: (["The endless scroll has claimed you!"], ["You broke the curse!"])
         case .kaelen: (["Twenty minutes down that alley, kid."], ["Smart. Most don't get out."])
+        case .bram: (["You've watched that glow a long while."], ["There you are. I saved you some honey."])
         }
     }
 }

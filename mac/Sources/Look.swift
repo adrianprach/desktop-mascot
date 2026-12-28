@@ -1,9 +1,10 @@
 import Foundation
 
-/// The five characters from art/character-sheet.webp, Pip, who was designed here, and four men after a sheet of the user's own. They share one skeleton, so every move works for all of them. A `Style` mixes their hair, clothes and nature.
+/// The five characters from art/character-sheet.webp, Pip, who was designed here, and four men after a sheet of the user's own. They share one skeleton, so every move works for all of them. Bram, the last, is a companion: a creature with joints of his own. A `Style` mixes their hair, clothes and nature.
 enum Look: String, Choice {
     case original, blazer, buns, bob, ponytail, pip, mira
     case rei, sora, zephyr, kaelen
+    case bram
 
     var label: String {
         switch self {
@@ -18,14 +19,17 @@ enum Look: String, Choice {
         case .sora: "Sora"
         case .zephyr: "Zephyr"
         case .kaelen: "Kaelen"
+        case .bram: "Bram"
         }
     }
-    var gender: Gender { [.rei, .sora, .zephyr, .kaelen].contains(self) ? .male : .female }
+    var gender: Gender { self == .bram ? .companion : [.rei, .sora, .zephyr, .kaelen].contains(self) ? .male : .female }
+    /// Everyone on the human skeleton.
+    static let people = allCases.filter { $0.gender != .companion }
 
     /// Her character in a word.
     var temper: String {
         switch self { case .original: "Drowsy"; case .blazer: "Cool"; case .buns: "Cosy"; case .bob: "Lively"; case .ponytail: "Strict"; case .pip: "Cheeky"; case .mira: "Smug"
-        case .rei: "Quiet"; case .sora: "Unbothered"; case .zephyr: "Dramatic"; case .kaelen: "Cynical" }
+        case .rei: "Quiet"; case .sora: "Unbothered"; case .zephyr: "Dramatic"; case .kaelen: "Cynical"; case .bram: "Gentle" }
     }
 
     // MARK: Lines
@@ -86,6 +90,11 @@ enum Look: String, Choice {
             pat: ["...Tell anyone and I deny it.", "Watch the shades."], poke: ["Careful, kid.", "I've been poked by worse."], held: ["I'm too old for this.", "Easy. The coat's vintage."],
             landed: ["Had worse landings.", "My knees heard that."], woken: ["I was watching. Eyes closed.", "One eye was open. Probably."], sulk: ["Not my case."],
             sit: ["My knees thank you.", "Long day. They all are."], chair: ["About time.", "Best thing that's happened all day."], yawned: ["Been up since Tuesday.", "Coffee stopped working."], danced: ["That never happened.", "Cost me my good knee."])
+        case .bram: Lines(
+            hello: ["Oh! Hello. You smell like tea.", "There you are. I kept your spot warm."], idle: ["A leaf fell. I saw it.", "My mushrooms say hi.", "No hurry. Moss takes years.", "Is that rain? No? All right."],
+            pat: ["Mmm. Right on the moss.", "That's the spot."], poke: ["Oof. Squishy, isn't it?", "Boop yourself."], held: ["Oh! I'm a bird.", "Mind the mushrooms!"],
+            landed: ["Soft landing. I brought my own.", "Thump. That was me."], woken: ["Is it spring?", "Mm. I dreamt of honey."], sulk: ["I'm a rock now. A mossy one."],
+            sit: ["Down we go. Oof.", "The ground is nice here."], chair: ["This stump is older than us.", "Stump! My favourite."], yawned: ["That was a winter yawn.", "Hibernation called."], danced: ["Did the forest see?", "My leaves are dizzy."])
         case .ponytail: Lines(
             hello: ["You're late.", "Hmph. Finally."], idle: ["Sit up straight.", "Focus. I'm watching.", "That tab isn't work.", "...You're doing fine. Don't make it weird."],
             pat: ["H-hey. My hair.", "...Tch. Fine."], poke: ["Excuse me?", "Do that again. I dare you."], held: ["Put me DOWN.", "This is undignified."],
