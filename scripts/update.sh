@@ -72,7 +72,8 @@ main() {
 
     local tmp_dir
     tmp_dir="$(mktemp -d)"
-    trap 'rm -rf "$tmp_dir"' EXIT
+    # Filled in now, because tmp_dir is gone by the time the script exits.
+    trap "rm -rf '$tmp_dir'" EXIT
 
     local new_app=""
 
@@ -92,7 +93,7 @@ main() {
             return 1
         fi
 
-        echo "Installed: ${installed_ver:+v$installed_ver}${installed_ver:-not installed}"
+        echo "Installed: ${installed_ver:+v}${installed_ver:-not installed}"
         echo "Building local universal package via $repo_root/mac/package.sh ..."
         bash "$repo_root/mac/package.sh" ${version:+"$version"}
 
@@ -119,7 +120,7 @@ main() {
         local http_code
         http_code="$(curl -sSL -H "Accept: application/vnd.github+json" -H "User-Agent: openwaifu-updater" -w "%{http_code}" -o "$resp_file" "$api_url")"
         if [ "$http_code" = "404" ]; then
-            echo "Installed: ${installed_ver:+v$installed_ver}${installed_ver:-not installed}"
+            echo "Installed: ${installed_ver:+v}${installed_ver:-not installed}"
             if [ -n "$version" ]; then
                 echo "Release v$version was not found for $repo."
             else
@@ -164,7 +165,7 @@ PY
             return 1
         fi
 
-        echo "Installed: ${installed_ver:+v$installed_ver}${installed_ver:-not installed}"
+        echo "Installed: ${installed_ver:+v}${installed_ver:-not installed}"
         echo "Latest:    v$target_ver"
 
         local cmp="1"
@@ -270,7 +271,7 @@ PY
     if [ -f "$app_path/Contents/Info.plist" ] && [ -x /usr/libexec/PlistBuddy ]; then
         new_ver="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app_path/Contents/Info.plist" 2>/dev/null || true)"
     fi
-    echo "Updated $app_path to ${new_ver:+v$new_ver}${new_ver:-latest version} (saved looks and settings are kept)."
+    echo "Updated $app_path to ${new_ver:+v}${new_ver:-latest version} (saved looks and settings are kept)."
 
     if [ "$no_launch" -eq 0 ]; then
         open "$app_path"

@@ -119,7 +119,7 @@ jobs:
 
   macos:
     name: macOS universal (.dmg + .zip)
-    runs-on: macos-15
+    runs-on: xcode-27 # older Swift compilers give up on some of the longer sums
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
