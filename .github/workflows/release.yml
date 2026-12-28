@@ -67,7 +67,7 @@ jobs:
         run: |
           $pkgParams = @{
             Version = '${{ steps.ver.outputs.version }}'
-            OutDir  = 'dist'
+            OutDir  = Join-Path $env:GITHUB_WORKSPACE 'dist'  # full path: the script works inside win\
           }
           if ('${{ inputs.run_tests }}' -eq 'false') {
             $pkgParams.NoChecks = $true
@@ -145,7 +145,7 @@ jobs:
       - name: Build and package DMG + zip
         shell: bash
         run: |
-          args=("${{ steps.ver.outputs.version }}" --out-dir dist)
+          args=("${{ steps.ver.outputs.version }}" --out-dir "$GITHUB_WORKSPACE/dist") # full path: the script works inside mac/
           if [ "${{ inputs.run_macos_checks }}" = "true" ]; then
             args+=(--with-checks)
           fi
