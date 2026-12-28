@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="openwaifu"
+           Manufacturer="Adrian Prach"
+           Version="$(var.Version)"
+           UpgradeCode="8E6B9C42-4F7D-4B83-A1C9-6B3E52A8F410"
+           Scope="perUser"
+           InstallerVersion="500"
+           Compressed="yes">
+
+    <SummaryInformation Description="openwaifu desktop companion"
+                        Manufacturer="Adrian Prach" />
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of openwaifu is already installed." />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/adrianprach/openwaifu" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/adrianprach/openwaifu" />
+
+    <util:CloseApplication Id="CloseOpenwaifu"
+                           Target="openwaifu.exe"
+                           CloseMessage="yes"
+                           EndSessionMessage="yes"
+                           RebootPrompt="no" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="openwaifu">
+          <Directory Id="PortraitsDir" Name="portraits" />
+          <Directory Id="AssetsDir" Name="assets" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="6F1A4B2E-9C3D-4E7A-8B55-2D1F9C8A7E31">
+        <Shortcut Id="OpenwaifuStartMenu"
+                  Name="openwaifu"
+                  Description="openwaifu desktop companion"
+                  Target="[#OpenwaifuExe]"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon.ico" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\openwaifu"
+                       Name="installed"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <Component Id="MainExecutable" Guid="B4D2E8F1-3A6C-49B7-9E20-5C7D1A4F8B02">
+        <File Id="OpenwaifuExe" Source="$(var.StageDir)\openwaifu.exe" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\openwaifu"
+                       Name="exe"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+
+      <Component Id="UpdateScript" Guid="C9E3A1D4-7B82-4F61-9A05-3E8D2C1B7F49">
+        <File Id="UpdateScriptPs1" Source="$(var.UpdateScript)" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\openwaifu"
+                       Name="updater"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+
+      <Files Directory="PortraitsDir" Include="$(var.StageDir)\portraits\*.png" />
+      <Files Directory="AssetsDir" Include="$(var.StageDir)\assets\*" />
+    </ComponentGroup>
+
+    <Feature Id="MainFeature" Title="openwaifu" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch openwaifu" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#OpenwaifuExe]" />
+    <CustomAction Id="LaunchApplication"
+                  DllEntry="WixShellExec"
+                  Impersonate="yes"
+                  BinaryRef="Wix4UtilCA_X64"
+                  Return="ignore" />
+
+    <UI>
+      <Publish Dialog="ExitDialog"
+               Control="Finish"
+               Event="DoAction"
+               Value="LaunchApplication"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+  </Package>
+</Wix>

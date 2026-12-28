@@ -5,3 +5,8 @@ mac/*.app/
 .venv/
 .agents/
 .DS_Store
+win/target/
+win/.build/
+win/openwaifu/
+win/.wix/
+dist/
