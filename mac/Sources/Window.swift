@@ -21,12 +21,17 @@ final class FreePanel: NSPanel {
     override var canBecomeKey: Bool { false }
 }
 
+/// What the pointer turns into over her: open to pat or pick her up, closed while it carries her.
+enum Grasp { case open, closed }
+
 /// A see-through window that follows her around. Only her body catches clicks.
 final class Floater {
     let stage: Stage
     let mascot: Mascot
     let panel: FreePanel, view: TouchView, overlay: Overlay
     var pointer: () -> CGPoint = { NSEvent.mouseLocation }
+    /// Told on every frame, because macOS lets the app in front change the pointer back at any time.
+    var onGrasp: (Grasp?) -> Void = { _ in }
     var areaFor: (CGPoint) -> CGRect = Floater.screenArea
     var screenFor: (CGPoint) -> CGRect = { Floater.screen($0)?.frame ?? CGRect(x: 0, y: 0, width: 1200, height: 800) }
 
@@ -95,6 +100,7 @@ final class Floater {
         if shift != view.frame.origin { view.setFrameOrigin(shift); overlay.setFrameOrigin(shift) }
         if home != panel.frame.origin { panel.setFrameOrigin(home) }
         let catching = mascot.mode == .held || mascot.over(p)
+        onGrasp(mascot.mode == .held ? .closed : catching ? .open : nil)
         if panel.ignoresMouseEvents == catching { panel.ignoresMouseEvents = !catching }
         overlay.place(head: headTop, visible: (area.minX - origin.x)...(area.maxX - origin.x))
         overlay.count(mascot.countdown.map { Countdown.words($0.left(mascot.now())) }, mascot.countdown?.kind, beside: CGPoint(x: headTop.x, y: headTop.y - mascot.height * 0.10), by: mascot.height * (stage.companion == nil ? 0.15 : 0.25), visible: (area.minX - origin.x)...(area.maxX - origin.x))

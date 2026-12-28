@@ -22,6 +22,38 @@ extension Body {
         }
     }
 
+    /// Bring both hands to an edge in front of her, `edge` above her feet, bending her elbows as far as it takes.
+    /// `up` runs from hanging by her fingers (0) to leaning on her palms (1), `much` from the pose as it is to a firm hold.
+    func clasp(_ s: inout Stance, edge: Float, up: Float, facing: simd_quatf, _ much: Float) {
+        let toChest = s.turn * s.hips * s.waist * s.chest
+        // Where the chest joint is, in the root's space before it is scaled.
+        let chestAt = s.place + s.turn.act(hips.simdPosition + s.hips.act(waist.simdPosition + s.waist.act(chest.simdPosition)))
+        for i in 0..<2 {
+            let side: Float = i == 0 ? -1 : 1
+            let target = facing.act(V3(side * (man ? 0.146 : 0.128), edge - mix(0.046, -0.014, up), mix(0.050, 0.020, up)))
+            let from = collar[i].simdPosition + s.collar[i].act(upperArm[i].simdPosition)
+            var to = toChest.inverse.act(target - chestAt) - from
+            let a = foreArm[i].simdPosition, b = hand[i].simdPosition, la = simd_length(a), lb = simd_length(b)
+            let far = max(abs(la - lb) + 0.012, min((la + lb) * 0.995, simd_length(to))); to = simd_normalize(to)
+            // Elbows under her hands and a little out as she pulls, out and back as she pushes.
+            var out = toChest.inverse.act(facing.act(simd_normalize(V3(side * mix(0.75, 0.80, up), mix(-0.75, 0.1, up), mix(-0.10, -0.75, up)))))
+            out = simd_normalize(out - to * simd_dot(out, to))
+            let along = (la * la - lb * lb + far * far) / (2 * far), elbow = to * along + out * sqrt(max(0, la * la - along * along)), wrist = to * far
+            // The arm is lifted sideways first, as a shoulder does, and turned the rest of the way from there.
+            func reach(_ rest: V3, _ d: V3) -> simd_quatf {
+                let lifted = simd_quatf(angle: atan2(side * d.x, -d.y) * side, axis: V3(0, 0, 1))
+                return simd_quatf(from: simd_normalize(lifted.act(rest)), to: simd_normalize(d)) * lifted
+            }
+            let upper = reach(a, elbow), bent = simd_quatf(from: simd_normalize(b), to: simd_normalize(upper.inverse.act(wrist - elbow)))
+            // Palms to the window while she hangs, and down on its edge once she is over it.
+            let palm = (upper * bent).inverse.act(toChest.inverse.act(facing.act(V3(0, -sin(.pi * up), cos(.pi * up)))))
+            let turn = atan2(side * palm.z, -side * palm.x)
+            s.limbs[i] = simd_slerp(s.limbs[i], upper, much)
+            s.limbs[2 + i] = simd_slerp(s.limbs[2 + i], bent * simd_quatf(angle: turn, axis: V3(0, 1, 0)), much)
+            s.twist[2 + i] = turn * much; s.wound[2 + i] = turn * much
+        }
+    }
+
     /// Put every joint where a moment says.
     func hold(_ s: Stance, grounded: Bool) {
         root.simdPosition = s.place; root.simdOrientation = s.turn; hips.simdOrientation = s.hips; layTop()

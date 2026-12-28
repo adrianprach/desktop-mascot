@@ -46,7 +46,9 @@ run(1.0); need(m.mode == .idle && m.feet.y == floor.minY, "lands on the floor")
 mouse = CGPoint(x: m.feet.x + 500, y: m.feet.y + 500); run(1); need(m.pose.headYaw > 0.2 && m.pose.headPitch < -0.1, "looks up at a pointer on the right"); snap("look right")
 need(f.panel.ignoresMouseEvents, "clicks beside her pass through to other apps")
 mouse = CGPoint(x: m.feet.x - 500, y: m.feet.y + 100); run(1); need(m.pose.headYaw < -0.2, "looks left"); snap("look left")
+var grasp: Grasp?; f.onGrasp = { grasp = $0 }; run(0.1); need(grasp == nil, "the pointer stays as it is beside her")
 mouse = CGPoint(x: m.feet.x, y: m.feet.y + 130); run(0.1); need(!f.panel.ignoresMouseEvents, "clicks on her reach her")
+need(grasp == .open, "the pointer is an open hand over her")
 let tall = CGFloat(look.style.height.scale)   // they are not all the same height
 let start = m.feet.x
 m.walk(to: start + 200); run(0.6); snap("walk 1"); run(0.3); snap("walk 2"); run(0.3); snap("walk 3")
@@ -240,6 +242,13 @@ func until(_ mode: Mode, _ most: Int = 400) { for _ in 0..<most where m.mode != 
 let bones = f.stage.body
 need(m.climb(), "finds a window"); until(.hang); need(m.mode == .hang, "jumps up and hangs from it"); run(0.8)
 need(abs(CGFloat(bones.hand[0].simdWorldPosition.y) * 280 + m.feet.y - wide.frame.maxY) < 25, "her hands are on its edge"); snap("Hang")
+// All the way up her hands stay where they took hold, and then her hips settle on the edge without a jump.
+var slip: [SIMD2<Float>] = [], hipRise: [Float] = []
+func edgeUp(_ n: SCNNode) -> Float { n.simdWorldPosition.y * 280 + Float(m.feet.y - wide.frame.maxY) }
+while m.mode == .hang { slip.append(SIMD2(bones.hand[0].simdWorldPosition.x, bones.hand[1].simdWorldPosition.x) * 280); hipRise.append(edgeUp(bones.hips)); if abs(edgeUp(bones.hand[0])) > 16 || abs(edgeUp(bones.hand[1])) > 16 { slip.append(SIMD2(999, 999)) }; run(1.01 / 60) }
+need((0..<2).allSatisfy { i in slip.map { $0[i] }.max()! - slip.map { $0[i] }.min()! < 8 }, "her hands do not slide or let go as she pulls herself up")
+for _ in 0..<90 { hipRise.append(edgeUp(bones.hips)); run(1.01 / 60) }
+need(zip(hipRise, hipRise.dropFirst()).allSatisfy { abs($1 - $0) < 9 } && hipRise.max()! < 40, "goes from hanging to sitting in one movement")
 until(.ledge); run(2.5); need(m.mode == .ledge && m.seated && chair.isHidden && abs(m.feet.y + m.rest - wide.frame.maxY) < 2, "sits down on the edge without a chair"); snap("Ledge")
 var knees: [Float] = [], high: [Float] = []; for _ in 0..<80 { run(0.05); knees.append(m.pose.knee[0]); high.append(bones.hips.simdWorldPosition.y) }
 need(knees.max()! - knees.min()! > 0.3 && high.max()! - high.min()! < 0.012, "swings her legs and nothing else")
@@ -259,6 +268,7 @@ need(m.climb(), "a window without room above it will do"); until(.hang); var top
 need(top - low > 10 && m.mode != .ledge, "for a pull-up"); run(3); need(m.feet.y == floor.minY, "and she drops down again")
 house = [wide]; m.perform(.idle); run(0.5); mouse = CGPoint(x: m.feet.x, y: m.feet.y + 0.9 * tall * 280); f.view.mouseDown(with: event(.leftMouseDown))
 for _ in 0..<30 { mouse.x += (floor.midX - mouse.x) * 0.2; mouse.y += (wide.frame.maxY + 260 - mouse.y) * 0.2; f.view.mouseDragged(with: event(.leftMouseDragged)); run(0.05) }
+need(grasp == .closed, "the hand closes while it carries her")
 f.view.mouseUp(with: event(.leftMouseUp)); until(.ledge, 60); need(m.mode == .ledge, "sits where you drop her"); mouse.x += 400; run(1)
 m.sight = { slides }; for _ in 0..<60 { today += 0.5; run(0.5) }; need(m.mode == .sit && m.feet.y == floor.minY, "comes down when you present"); m.sight = nil
 _ = { m.perform(.idle); run(1.5); m.climb(); until(.ledge); run(1) }(); m.panes = nil; need(m.mode == .fall, "comes down when it is turned off"); run(2)

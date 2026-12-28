@@ -70,7 +70,8 @@ final class Mascot {
     var panes: ((Int?) -> [Pane])? { didSet { if panes == nil && aloft { comeDown() } } }
     /// The window she is on or on her way to, how far along its edge, and the height of that edge.
     var grip: (id: Int, x: CGFloat, y: CGFloat)?
-    private var lag: CGFloat = 0, wantsUp = false, dropped = false, hopped = false, later: (() -> Void)?
+    private var lag: CGFloat = 0, vaults = false, hold: Float = 0   // up from hanging, and how firmly her hands are on the edge
+    private var wantsUp = false, dropped = false, hopped = false, later: (() -> Void)?
     private var phonesOn: Float = 0
     private var senseIn: Float = 7, peek: Float = 0   // and how far she has lowered her newspaper to look at you
 
@@ -100,7 +101,8 @@ final class Mascot {
     private func enter(_ m: Mode) {
         next = nil
         if ![.walk, .leap, .hang, .ledge].contains(m) { grip = nil }
-        if m == .ledge { onChair = true; restFor = .random(in: 40...100); side = pointer.x < feet.x ? -1 : 1; lag = feet.y - (grip?.y ?? feet.y) }
+        if m == .ledge { onChair = true; restFor = .random(in: 40...100); if !aloft { side = pointer.x < feet.x ? -1 : 1 }; vaults = mode == .hang; lag = feet.y - (grip?.y ?? feet.y) }
+        if m == .leap { side = pointer.x < feet.x ? -1 : 1 }   // the way she will turn once she is up
         // Neither a yawn nor nodding off makes her get up.
         if (m == .sit || m == .chair) && (!seated || onChair != (m == .chair)) { onChair = m == .chair; restFor = .random(in: 14...30); yawnIn = .random(in: 6...20); habitIn = .random(in: 5...12); side = pointer.x < feet.x ? -1 : 1 }
         if m != .yawn && !(m == .sleep && seated) && !(m == .habit && habit.seated) { seated = m == .sit || m == .chair || m == .ledge }
@@ -343,19 +345,21 @@ final class Mascot {
         case .leap:
             guard follow(), let g = grip else { fall = 0; hopped = true; enter(.fall); return }
             // Crouch, then up to where her hands reach the edge, or straight onto a low one.
-            let low = g.y - area.minY < 1.3 * h, up = low ? g.y : g.y - hands * h, wind: Float = 0.35, flight = 0.35 + 0.16 * min(4, Float((up - area.minY) / h)), t = max(0, min(1, (time - wind) / flight))
+            let low = g.y - area.minY < 1.3 * h, up = low ? g.y : g.y - (hands - catching) * h, wind: Float = 0.35, flight = 0.35 + 0.16 * min(4, Float((up - area.minY) / h)), t = max(0, min(1, (time - wind) / flight))
             crouch = max(crouch, 0.75 * smooth(0, wind, time) * (t > 0 ? 0 : 1))
             feet.y = area.minY + (up - area.minY) * CGFloat(sin(t * .pi / 2)) + (low ? CGFloat(sin(t * .pi)) * 0.18 * h : 0)
             if t >= 1 { enter(low ? .ledge : .hang) }
         case .hang:
             guard follow(), let g = grip else { fall = 0; hopped = true; enter(.fall); return }
-            feet.y = g.y - hands * h   // her hands stay on the edge and the rest of her moves
+            feet.y = g.y - (hands - catching) * h   // her hands stay on the edge and the rest of her moves
             let sits = fits(Ledge(id: g.id, left: 0, y: g.y, spans: []))
-            if sits && time > 2.7 { enter(.ledge) } else if time > 6.4 { comeDown() }
+            if sits && time > 2.9 { enter(.ledge) } else if time > 6.4 { comeDown() }
         case .ledge:
             guard follow(), let g = grip else { fall = 0; surprise = 0.7; hopped = false; dropped = false; enter(.fall); return }
-            lag *= CGFloat(exp(-7 * dt))
-            feet.y = g.y - rest * CGFloat(smooth(0, 1, seat)) + lag
+            // Up from hanging, her hips are level with the edge already: they stay there while she turns round and her legs fold.
+            let sat = CGFloat(smooth(0, 1, seat))
+            if !vaults { lag *= CGFloat(exp(-7 * dt)) }
+            feet.y = g.y - rest * sat + lag * (vaults ? 1 - sat : 1)
             restFor -= dt
             if hushed || task != nil || (restFor <= 0 && happy <= 0) { comeDown(); return }
             if time > 4 && time - dt <= 4 && talk <= 0 && Int.random(in: 0..<3) == 0 { say(nature.upHigh) }
@@ -363,11 +367,13 @@ final class Mascot {
     }
     /// How high her hands are over her feet, in body heights.
     private var hands: CGFloat { stage.being.holdsAt(pull) }
+    /// She takes hold with bent arms, and then her weight pulls them straight.
+    private var catching: CGFloat { guard stage.companion == nil else { return 0 }; let t = mode == .hang ? time : 0; return CGFloat(0.06 * exp(-6 * t) * cos(9 * t)) }
 
     /// Hanging with straight arms (0), chin over the edge (1), or held up on straight arms (2).
     private var pull: Float {
         guard let g = grip else { return 0 }
-        if fits(Ledge(id: g.id, left: 0, y: g.y, spans: [])) { return smooth(1.0, 1.7, time) + smooth(1.8, 2.5, time) }
+        if fits(Ledge(id: g.id, left: 0, y: g.y, spans: [])) { return smooth(1.1, 1.9, time) + smooth(2.0, 2.75, time) }
         let most = max(0, min(1, Float((area.maxY - g.y) / height) / 0.22))   // no higher than there is room for
         return most * (smooth(1.0, 1.7, time) * (1 - smooth(2.4, 3.0, time)) + smooth(3.4, 4.1, time) * (1 - smooth(5.2, 5.8, time)))
     }
@@ -541,15 +547,24 @@ final class Mascot {
             case .bram: break
             }
         case .leap:
-            t.yaw = .pi; t.armOut = SIMD2(repeating: time > 0.25 ? 2.85 : 0.3); t.headPitch = -0.25
-            if time > 0.35 { t.thigh = SIMD2(-0.35, 0.05); t.knee = SIMD2(0.7, 0.35) }
+            // Arms back as she crouches, then thrown up. Onto a low edge she only needs them for balance, and tucks her knees.
+            let low = (grip?.y ?? 0) - area.minY < 1.3 * height
+            t.yaw = side * .pi; t.headPitch = -0.25
+            if time < 0.27 { t.armSwing = SIMD2(repeating: -0.75); t.armOut = SIMD2(repeating: 0.12); t.elbow = SIMD2(repeating: 0.2); t.lean = 0.22; t.headPitch = -0.35 }
+            else if low { t.armOut = SIMD2(repeating: time < 0.62 ? 1.0 : 0.65); t.armSwing = SIMD2(repeating: 0.45); t.elbow = SIMD2(repeating: 0.75); t.headPitch = 0.05; t.lean = 0.12; if time < 0.62 { t.thigh = SIMD2(-1.0, -0.8); t.knee = SIMD2(1.7, 1.45) } }
+            else { t.armOut = SIMD2(repeating: 2.75); t.thigh = SIMD2(-0.55, 0.10); t.knee = SIMD2(1.05, 0.40) }
             k = 1 - exp(-15 * dt)
         case .hang:
             // Seen from behind: she faces the window she is climbing.
-            let p = pull, a = min(1, p), b = max(0, p - 1), sway = sin(clock * 3.2) * (1 - b)
-            t.yaw = .pi; t.armOut = SIMD2(repeating: mix(mix(2.85, 1.25, a), 0.30, b)); t.elbowOut = SIMD2(repeating: mix(mix(0.05, 1.65, a), 0, b)); t.elbow = SIMD2(repeating: 0.05)
-            t.curl = SIMD2(repeating: 1.8); t.headPitch = -0.25 * (1 - a) + 0.1 * a
-            t.thigh = SIMD2(-0.10 + sway * 0.16, -0.10 - sway * 0.16) - SIMD2(repeating: 0.5 * a * (1 - b)); t.knee = SIMD2(0.30 - sway * 0.14, 0.30 + sway * 0.14) + SIMD2(repeating: 0.7 * a * (1 - b))
+            // Her weight swings from her hands, a knee comes up to help her over, and then she leans on straight arms. `clasp` does the arms.
+            let p = pull, a = min(1, p), b = max(0, p - 1), free = (1 - a), work = a * (1 - b), s = sin(clock * 2.6)
+            t.yaw = side * .pi; t.armOut = SIMD2(repeating: mix(2.75, 0.30, b)); t.curl = SIMD2(repeating: mix(3.2, 0.6, b)); t.lift = SIMD2(repeating: 1.25 * b)
+            t.roll = (0.13 * exp(-1.5 * time) * sin(time * 5.5) + 0.018 * s) * free + 0.03 * side * work
+            t.tilt = -t.roll * 0.9 - 0.10 * side * work
+            t.lean = -0.04 * free + 0.08 * work + 0.20 * b; t.headPitch = -0.30 * free - 0.10 * work + 0.05 * b; t.headRoll = -t.roll
+            let up = side > 0 ? SIMD2<Float>(1, 0) : SIMD2<Float>(0, 1), down = SIMD2<Float>(1, 1) - up
+            t.thigh = (SIMD2(-0.14 + s * 0.12, -0.14 - s * 0.12) - 0.12 * up) * free + (-1.0 * up + 0.06 * down) * work + SIMD2(repeating: 0.10 * b)
+            t.knee = (SIMD2(0.34 - s * 0.14, 0.34 + s * 0.14) + 0.30 * up) * free + (1.45 * up + 0.30 * down) * work + (0.30 * up + 0.55 * down) * b
             k = 1 - exp(-14 * dt)
         case .ledge:
             // Hands on the edge beside her, legs swinging in turn.
@@ -762,6 +777,7 @@ final class Mascot {
 
     private let euler = SCNNode()
     private var frameTime: Float = 0
+    private var lastGrip: (id: Int, x: CGFloat, y: CGFloat)?, lastUp: Float = 0   // while her hands let go
     /// Breathing out in a sigh.
     var sighing: Bool { mode == .habit && habit == .sigh && time > 1.4 && time < 2.4 }
     private func restHands(_ t: inout Pose) {
@@ -794,6 +810,7 @@ final class Mascot {
         let hang = V3(0, 0.85, 0), swingOnly = simd_quatf(angle: swing, axis: V3(0, 0, 1))
         b.root.simdOrientation = q
         b.root.simdPosition = hang - swingOnly.act(hang) + V3(0, lift, 0) + q.act(V3(0, 0, -Chair.back * onSeat))
+        if mode == .hang { let from = V3(0, 0.95, 0); b.root.simdPosition += from - simd_quatf(angle: pose.roll, axis: V3(0, 0, 1)).act(from) }   // her hands are what she swings from
         let tilt = pose.tilt * (1 - sit)
         func turned(_ x: Float, _ y: Float, _ z: Float) -> simd_quatf { euler.simdEulerAngles = V3(x, y, z); return euler.simdOrientation }
         var s = Stance()
@@ -827,6 +844,13 @@ final class Mascot {
         if let routine, joining > 0 {
             s = s.mixed(routine.at(step), smooth(0, 1, joining))
             skirt = s.skirt + V3(0, 0, trail.locks[5].x * 0.25 * joining)
+        }
+        let firm: Float = mode == .hang ? 1 : mode == .leap && time > 0.35 && (grip?.y ?? 0) - area.minY >= 1.3 * height ? 1 : 0
+        hold = mode == .held || mode == .fall ? max(0, hold - frameTime * 9) : max(0, min(1, hold + (firm > 0 ? 4.5 : -4) * frameTime))
+        if hold > 0, let g = grip ?? lastGrip {
+            lastGrip = g
+            b.clasp(&s, edge: Float((g.y - feet.y) / height) / b.size, up: mode == .hang ? max(0, pull - 1) : mode == .leap ? 0 : lastUp, facing: simd_quatf(angle: yaw, axis: V3(0, 1, 0)), smooth(0, 1, hold))
+            if mode == .hang { lastUp = max(0, pull - 1) }
         }
         b.hold(s, grounded: mode != .held && mode != .fall && !aloft && sit * floor < 0.3)
         b.setFingers(s.fingers)

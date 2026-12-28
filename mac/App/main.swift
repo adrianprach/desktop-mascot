@@ -29,9 +29,17 @@ final class App: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--settings") { showSettings() }
         if CommandLine.arguments.contains("--welcome") { welcome() }
     }
+    private var handShown = false
+    /// The pointer is a hand over her. Only where nothing covers her, such as her own menu.
+    private func show(_ g: Grasp?) {
+        let mine = g == .closed || (g != nil && NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == floater.panel.windowNumber)
+        if mine { (g == .closed ? NSCursor.closedHand : .openHand).set() } else if handShown { NSCursor.arrow.set() }
+        handShown = mine
+    }
     /// She comes onto the desktop. A new user has chosen her first.
     private func arrive() {
         guard timer == nil else { return }
+        floater.onGrasp = { [unowned self] in show($0) }
         callOver()
         floater.tick(0.016)
         floater.panel.orderFrontRegardless()
