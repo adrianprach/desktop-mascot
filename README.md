@@ -34,6 +34,22 @@ This says she, but the men do all of it too, apart from two of the little habits
 
 ## Try it
 
+### Install with one command
+
+On a Mac (macOS 14 or later), paste this into Terminal. It puts openwaifu in your Applications folder and opens it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/adrianprach/openwaifu/main/scripts/install.sh | bash
+```
+
+On Windows 10 or 11, paste this into PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/adrianprach/openwaifu/main/scripts/install.ps1 | iex
+```
+
+Both get the latest release and check the download against its published checksum.
+
 ### Download a release
 
 Prebuilt packages are published on [GitHub Releases](https://github.com/adrianprach/openwaifu/releases):

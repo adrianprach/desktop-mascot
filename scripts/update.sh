@@ -1,5 +1,5 @@
 #!/bin/bash
-# Update an installed openwaifu.app from GitHub Releases or from a local build.
+# Install or update openwaifu.app from GitHub Releases or from a local build.
 # Saved looks and settings are kept. Does not strip Gatekeeper quarantine attributes.
 # Usage: ./scripts/update.sh [--version X.Y.Z] [--check] [--force] [--no-launch] [--local] [--app <path>] [--repo <owner/repo>]
 set -euo pipefail
@@ -59,6 +59,8 @@ main() {
             app_path="/Applications/openwaifu.app"
         elif [ -d "$HOME/Applications/openwaifu.app" ]; then
             app_path="$HOME/Applications/openwaifu.app"
+        elif [ ! -w /Applications ]; then
+            app_path="$HOME/Applications/openwaifu.app" # not an administrator
         else
             app_path="/Applications/openwaifu.app"
         fi
@@ -133,31 +135,18 @@ main() {
             return 1
         fi
 
-        local parsed tag_name target_ver zip_name zip_url sums_url
-        parsed="$(python3 - "$resp_file" <<'PY'
-import json, sys
-data = json.load(open(sys.argv[1], "r", encoding="utf-8"))
-tag = data.get("tag_name", "")
-zip_name = ""
-zip_url = ""
-sums_url = ""
-for asset in data.get("assets", []):
-    name = asset.get("name", "")
-    if name.startswith("openwaifu-") and name.endswith("-macos-universal.zip") and not zip_url:
-        zip_name = name
-        zip_url = asset.get("browser_download_url", "")
-    elif name == "SHA256SUMS.txt":
-        sums_url = asset.get("browser_download_url", "")
-print(tag)
-print(zip_name)
-print(zip_url)
-print(sums_url)
-PY
-)"
-        tag_name="$(echo "$parsed" | sed -n '1p')"
-        zip_name="$(echo "$parsed" | sed -n '2p')"
-        zip_url="$(echo "$parsed" | sed -n '3p')"
-        sums_url="$(echo "$parsed" | sed -n '4p')"
+        # plutil reads JSON and is on every Mac; python3 is not.
+        local tag_name target_ver zip_name="" zip_url="" sums_url="" count n name url
+        tag_name="$(plutil -extract tag_name raw -o - "$resp_file")"
+        count="$(plutil -extract assets raw -o - "$resp_file")"
+        for ((n = 0; n < count; n++)); do
+            name="$(plutil -extract "assets.$n.name" raw -o - "$resp_file")"
+            url="$(plutil -extract "assets.$n.browser_download_url" raw -o - "$resp_file")"
+            case "$name" in
+                openwaifu-*-macos-universal.zip) zip_name="$name"; zip_url="$url" ;;
+                SHA256SUMS.txt) sums_url="$url" ;;
+            esac
+        done
         target_ver="${tag_name#v}"
 
         if [ -z "$zip_url" ]; then
@@ -170,18 +159,10 @@ PY
 
         local cmp="1"
         if [ -n "$installed_ver" ]; then
-            cmp="$(python3 - "$installed_ver" "$target_ver" <<'PY'
-import re, sys
-def key(v):
-    m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v)
-    return tuple(int(x) for x in m.groups()) if m else None
-a, b = key(sys.argv[1]), key(sys.argv[2])
-if a is not None and b is not None:
-    print(-1 if a < b else (0 if a == b else 1))
-else:
-    print(-1 if sys.argv[1] < sys.argv[2] else (0 if sys.argv[1] == sys.argv[2] else 1))
-PY
-)"
+            cmp="$(awk -v a="$installed_ver" -v b="$target_ver" 'BEGIN {
+                split(a, x, "."); split(b, y, ".")
+                for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) { print (x[i] + 0 < y[i] + 0 ? -1 : 1); exit }
+                print 0 }')"
         else
             cmp="-1"
         fi
@@ -271,7 +252,9 @@ PY
     if [ -f "$app_path/Contents/Info.plist" ] && [ -x /usr/libexec/PlistBuddy ]; then
         new_ver="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app_path/Contents/Info.plist" 2>/dev/null || true)"
     fi
-    echo "Updated $app_path to ${new_ver:+v}${new_ver:-latest version} (saved looks and settings are kept)."
+    local did="Updated"
+    [ -n "$backup_app" ] || did="Installed"
+    echo "$did $app_path: ${new_ver:+v}${new_ver:-latest version} (saved looks and settings are kept)."
 
     if [ "$no_launch" -eq 0 ]; then
         open "$app_path"
