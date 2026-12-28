@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The first window: choose who comes, then what she can do.
+/// The first window: choose who comes, then what they can do.
 struct WelcomeView: View {
     @ObservedObject var preferences: Preferences
     /// Bring this one to the desktop.
@@ -14,7 +14,12 @@ struct WelcomeView: View {
         self.preferences = preferences; self.bring = bring; self.done = done
         _who = State(initialValue: who); _arrived = State(initialValue: arrived)
     }
-    private let cast = Look.allCases, slot: CGFloat = 118, unit: CGFloat = 312
+    private let unit: CGFloat = 312
+    private var cast: [Look] { Look.allCases.filter { $0.gender == who.gender } }
+    /// Fewer characters stand a little further apart.
+    private var slot: CGFloat { cast.count > 5 ? 118 : 170 }
+    private var left: CGFloat { (920 - slot * CGFloat(cast.count)) / 2 }
+    private var words: Gender { who.gender }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -29,12 +34,16 @@ struct WelcomeView: View {
 
     // MARK: Who
 
-    private func middle(_ i: Int) -> CGFloat { 47 + slot * (CGFloat(i) + 0.5) }
+    private func middle(_ i: Int) -> CGFloat { left + slot * (CGFloat(i) + 0.5) }
     private var choosing: some View {
         let at = cast.firstIndex(of: who)!
         let near = cast[max(0, at - 1)...min(cast.count - 1, at + 1)].map(\.style.crown).max()!   // clear of taller neighbours
         return ZStack(alignment: .topLeading) {
-            Text("Who should keep you company?").font(.display(46)).accessibilityAddTraits(.isHeader).frame(width: 920).offset(y: 34)
+            Text("Who should keep you company?").font(.display(46)).accessibilityAddTraits(.isHeader).frame(width: 920).offset(y: 24)
+            Picker("Type", selection: Binding(get: { who.gender }, set: { g in if g != who.gender { who = Look.allCases.first { $0.gender == g }! } })) {
+                ForEach(Gender.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().controlSize(.large).frame(width: 240).frame(width: 920).offset(y: 88).zIndex(4)
             ForEach(Array(cast.enumerated()), id: \.element) { i, look in
                 let on = look == who
                 Figure(image: Portrait.of(look, waving: on), unit: unit, feet: CGPoint(x: middle(i), y: on ? 504 : 488)).zIndex(on ? 1 : 0).transaction { $0.animation = nil }
@@ -50,11 +59,11 @@ struct WelcomeView: View {
                     .buttonStyle(.plain).accessibilityLabel("\(look.label), \(look.temper)").accessibilityAddTraits(look == who ? .isSelected : [])
                 }
             }
-            .offset(x: 47, y: 150).zIndex(3)
+            .offset(x: left, y: 150).zIndex(3)
             HStack {
-                Text("You can switch characters or change her outfit whenever you like.").font(.system(size: 14)).foregroundStyle(.white)
+                Text("You can switch characters or change outfits whenever you like.").font(.system(size: 14)).foregroundStyle(.white)
                 Spacer()
-                Button("Bring Her Over") { bring(who); arrived = true }.buttonStyle(PaperButton()).keyboardShortcut(.defaultAction).focused($ready)
+                Button("Bring \(words.Them) Over") { bring(who); arrived = true }.buttonStyle(PaperButton()).keyboardShortcut(.defaultAction).focused($ready)
             }
             .padding(.horizontal, 48).frame(width: 920).offset(y: 584).zIndex(3)
         }
@@ -69,17 +78,17 @@ struct WelcomeView: View {
         ZStack(alignment: .topLeading) {
             Figure(image: Portrait.of(who, waving: true), unit: 461, feet: CGPoint(x: 236, y: 565))
             VStack(alignment: .leading, spacing: 18) {
-                Text("She’s on your desktop").font(.display(46)).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
-                tip("Stroke her head", "Move the pointer over her hair. Click to poke her instead.")
-                tip("Pick her up", "Drag her anywhere on the screen and let go.")
-                tip("Right-click her for the rest", "Outfits, dances, timers and settings. It’s in the menu bar too.")
+                Text("\(words.They)’s on your desktop").font(.display(46)).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
+                tip("Stroke \(words.their) head", "Move the pointer over \(words.their) hair. Click to poke \(words.them) instead.")
+                tip("Pick \(words.them) up", "Drag \(words.them) anywhere on the screen and let go.")
+                tip("Right-click \(words.them) for the rest", "Outfits, dances, timers and settings. It’s in the menu bar too.")
             }
             .frame(width: 472, alignment: .leading).offset(x: 400, y: 58)
             VStack(spacing: 12) {
                 Toggle(isOn: $preferences.notices) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Let her notice your day").font(.system(size: 15, weight: .semibold))
-                        Text("She uses the time, your battery and how long you’ve been away. Nothing is stored or leaves your Mac.").font(.system(size: 13)).foregroundStyle(Color.ink.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
+                        Text("Let \(words.them) notice your day").font(.system(size: 15, weight: .semibold))
+                        Text("\(words.They) uses the time, your battery and how long you’ve been away. Nothing is stored or leaves your Mac.").font(.system(size: 13)).foregroundStyle(Color.ink.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Divider()

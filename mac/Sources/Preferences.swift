@@ -14,6 +14,9 @@ final class Preferences: ObservableObject {
     @Published var height: Double { didSet { keep(height, "height") } }
     @Published var chatty: Bool { didSet { keep(chatty, "chatty") } }
     @Published var notices: Bool { didSet { keep(notices, "notices") } }
+    @Published var activities: Bool { didSet { keep(activities, "activities") } }   // off until asked for
+    @Published var nudges: Bool { didSet { keep(nudges, "nudges") } }   // off until asked for: macOS asks about each browser
+    @Published var climbs: Bool { didSet { keep(climbs, "climbs") } }
     @Published var focus: Int { didSet { keep(focus, "focusMinutes") } }
     @Published var rest: Int { didSet { keep(rest, "restMinutes") } }
     @Published var chime: Bool { didSet { keep(chime, "chime") } }
@@ -24,8 +27,9 @@ final class Preferences: ObservableObject {
 
     init(_ store: UserDefaults, login atLogin: Login) {
         self.store = store; self.atLogin = atLogin
-        store.register(defaults: ["height": 280.0, "chatty": true, "notices": true, "focusMinutes": 25, "restMinutes": 5, "chime": true])
-        height = store.double(forKey: "height"); chatty = store.bool(forKey: "chatty"); notices = store.bool(forKey: "notices")
+        store.register(defaults: ["height": 280.0, "chatty": true, "notices": true, "activities": false, "nudges": false, "climbs": true, "focusMinutes": 25, "restMinutes": 5, "chime": true])
+        height = store.double(forKey: "height"); chatty = store.bool(forKey: "chatty"); notices = store.bool(forKey: "notices"); activities = store.bool(forKey: "activities")
+        nudges = store.bool(forKey: "nudges"); climbs = store.bool(forKey: "climbs")
         focus = max(1, store.integer(forKey: "focusMinutes")); rest = max(1, store.integer(forKey: "restMinutes")); chime = store.bool(forKey: "chime")
         refresh()
     }

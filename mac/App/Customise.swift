@@ -56,12 +56,13 @@ struct CustomiseView: View {
                 ScrollView {
                     VStack(spacing: 2) { ForEach(fitting.presets, id: \.name) { row($0) } }.padding(.horizontal, 8)
                 }
-                Button { fitting.style = .surprise() } label: { Label("Surprise Me", systemImage: "dice").frame(maxWidth: .infinity) }.padding(14)
+                Button { fitting.style = .surprise(fitting.style.gender) } label: { Label("Surprise Me", systemImage: "dice").frame(maxWidth: .infinity) }.padding(14)
             }
             .frame(width: 196).background(.quaternary.opacity(0.4))
             Divider()
             VStack(spacing: 0) {
                 Form {
+                    Section("Body") { choice("Type", \.gender).pickerStyle(.segmented); choice("Height", \.height) }
                     Section("Hair") { choice("Cut", \.hair); choice("Fringe", \.fringe); choice("Tied", \.tied); toggle("Double cowlick", \.tufts); swatches("Colour", \.hairColour) }
                     Section("Face") {
                         choice("Eyes", \.eyes); swatches("Eye colour", \.eyeColour)
@@ -87,11 +88,13 @@ struct CustomiseView: View {
                         choice("Shoes", \.shoes); swatches("Shoe colour", \.shoeColour)
                     }
                     Section("Accessories") {
-                        choice("Headwear", \.headwear); toggle("Glasses", \.glasses); toggle("Scarf", \.scarf)
+                        choice("Headwear", \.headwear); toggle("Glasses", \.glasses)
+                        if fitting.style.glasses { toggle("Dark lenses", \.shades) }
+                        toggle("Gloves", \.gloves); toggle("Scarf", \.scarf)
                         if fitting.style.top.longTop { toggle("Apron", \.apron) }
                         swatches("Accessory colour", \.extraColour, from: ClothColour.allCases.filter { $0 != .original })
                     }
-                    Section("Character") { choice("Height", \.height); choice("Personality", \.nature, label: { $0.temper }) }
+                    Section("Character") { choice("Personality", \.nature, label: { $0.temper }) }
                 }
                 .formStyle(.grouped)
                 Divider()

@@ -32,8 +32,21 @@ m.walk(to: start); run(0.8); need(m.pose.yaw < -1, "turns and walks left"); snap
 m.perform(.idle)
 var leans: [Float] = []
 for _ in 0..<40 { run(1); if m.mode != .idle { m.perform(.idle) }; leans.append(m.pose.tilt) }
-need(leans.max()! > 0.02 && leans.min()! < -0.02, "shifts her weight from one leg to the other")
-m.perform(.idle); run(1); need(m.mode != .idle || (look == .mira ? m.pose.armOut[0] < 0 && m.pose.armOut[1] > 0.5 : m.pose.armOut.max() < 0), look == .mira ? "stands with one hand on her hip" : "arms hang loosely by her sides")
+// Zephyr stands planted on both feet and Sora barely moves, both on purpose.
+if look == .zephyr { need(leans.max()! < 0.005 && leans.min()! > -0.005, "stands planted on both feet") } else {
+    let least: Float = look == .sora ? 0.01 : 0.02; need(leans.max()! > least && leans.min()! < -least, "shifts weight from one leg to the other")
+}
+m.perform(.idle); run(1); do {
+    let out = m.pose.armOut
+    let (fine, what): (Bool, String) = switch look {
+    case .mira: (out[0] < 0 && out[1] > 0.5, "stands with one hand on her hip")
+    case .rei: (out.min() > 0.2, "stands with his hands at his pockets")
+    case .kaelen: (out[0] > 0.2 && out[1] < 0, "stands with one hand at his pocket")
+    case .zephyr: (out.min() > 0 && out.max() < 0.15, "stands with his arms a little out")
+    default: (out.max() < 0, "arms hang loosely at the sides")
+    }
+    need(m.mode != .idle || fine, what)
+}
 m.walk(to: start); run(2)
 m.perform(.wave); run(1); snap("wave")
 m.perform(.stretch); run(1.4); snap("stretch")
@@ -91,12 +104,13 @@ let props = f.stage.props; mouse = CGPoint(x: m.feet.x + 300, y: m.feet.y + 60)
 for h in Habit.allCases {
     m.perform(.idle); run(h.seated ? 0.3 : 0.8); m.ask(h); var waited: Float = 0
     while m.mode != .habit && waited < 6 { run(0.1); waited += 0.1 }
-    let there = m.mode == .habit && m.habit == h && m.seated == h.seated; run(2.4); snap(h.label)
+    let there = m.mode == .habit && m.habit == h && m.seated == h.seated; run(2.4); snap(h.label(look.gender))
     let b = f.stage.body, hands = b.hand.map { $0.simdWorldPosition / b.size }
-    need(there && m.mode == .habit && hands.allSatisfy { $0.x.isFinite && $0.y > 0.2 && $0.y < 1.15 }, "habit: \(h.label)")
-    need(props.showing == [.phone, .can, .turn, .examine, .paper, .clock].filter { $0 == h }.count + (h.desk ? 1 : 0) + (h == .pen || h == .study ? 2 : 0), "holds only what she needs: \(h.label)")
-    if h.desk { need(hands.contains { $0.y > Props.top && $0.y < Props.top + 0.30 } && hands.allSatisfy { $0.y > Props.top }, "her hands stay above the desk: \(h.label)") }
-    run(h.length); need(m.mode != .habit || m.habit != h, "finishes: \(h.label)")
+    need(there && m.mode == .habit && hands.allSatisfy { $0.x.isFinite && $0.y > 0.2 && $0.y < 1.15 }, "habit: \(h.label(look.gender))")
+    need(f.stage.body.phones.isHidden == (h != .listen), "headphones only for music: \(h.label(look.gender))")
+    need(props.showing == [.phone, .can, .turn, .examine, .paper, .clock, .popcorn].filter { $0 == h }.count + (h.desk ? 1 : 0) + (h == .pen || h == .study ? 2 : 0), "holds only what she needs: \(h.label(look.gender))")
+    if h.desk { need(hands.contains { $0.y > Props.top && $0.y < Props.top + 0.30 } && hands.allSatisfy { $0.y > Props.top }, "her hands stay above the desk: \(h.label(look.gender))") }
+    run(h.length); need(m.mode != .habit || m.habit != h, "finishes: \(h.label(look.gender))")
 }
 m.ask(Habit.pen); run(3); m.perform(.idle); run(1.5); need(props.showing == 0 && m.sunk == 0, "puts everything away and stands up")
 m.ask(Habit.prop); run(3.5); mouse = CGPoint(x: m.feet.x, y: m.feet.y + (m.brow - m.sunk) * 280)
@@ -149,6 +163,82 @@ m.memory.last = at(1, 23, 9); need(among(see(at(1, 23, 10)), notes.night) && m.l
 m.memory.last = at(2, 0, 9); need(see(at(2, 0, 10)) == nil, "but not again after midnight")
 m.memory.last = at(2, 7, 9); need(among(see(at(2, 7, 10)), notes.morning) && !m.late, "and says good morning the next day")
 m.focus(); run(3); f.overlay.say(""); m.memory = Memory(); m.notice(Senses(now: at(3, 8), away: 0, battery: nil, plugged: true, calendar: utc)); need(f.overlay.line.isEmpty && m.mode == .habit, "does not interrupt your work"); m.stopCounting()
+// Joining in with what you are doing.
+need(AppKind.of("com.spotify.client.helper") == .music && AppKind.of("com.google.Chrome.helper") == .browser && AppKind.of("com.apple.WebKit.GPU") == .browser && AppKind.of("us.zoom.xos") == .call && AppKind.of("com.microsoft.Powerpoint") == .slides, "knows common apps and their helpers")
+need(AppKind.of("com.apple.logic10", category: "public.app-category.music") == .work && AppKind.of("x.y", category: "public.app-category.video") == .video && AppKind.of("com.google.ChromeX") == .other && AppKind.of("x.y") == .other, "goes by the category of others, and does not guess")
+let song = Sight(sounding: [.music]), film = Sight(front: .browser, sounding: [.browser], awake: [.browser]), desk = Sight(front: .work), slides = Sight(front: .slides, awake: [.slides])
+need(!Activity.watching.shows(in: Sight(front: .browser, sounding: [.browser])) && !Activity.watching.shows(in: Sight(front: .work, sounding: [.browser], awake: [.browser])) && !Activity.presenting.shows(in: Sight(front: .slides)) && !Activity.working.shows(in: Sight(front: .work, away: 400)), "sound in a tab, a film behind your work, open slides and an empty chair are not enough")
+var mind = Attention(), tock = Date(timeIntervalSince1970: 1_800_000_000)
+func pass(_ s: Sight, _ seconds: Int) { for _ in 0..<(seconds / 5) { tock += 5; mind.see(s, at: tock) } }
+pass(film, 15); need(mind.first == nil, "waits before she believes it"); pass(film, 15); need(mind.first == .watching, "then sees you are watching something")
+pass(Sight(), 10); pass(film, 5); need(mind.first == .watching, "a short pause changes nothing"); pass(Sight(), 30); need(mind.first == nil, "and she notices the end")
+pass(desk, 150); need(mind.first == nil, "a glance at a document is not work"); pass(desk, 60); need(mind.first == .working, "three minutes are")
+pass(Sight(front: .work, microphone: [.call]), 15); need(mind.first == .presenting, "a call comes before everything")
+tock += 3600; mind.see(desk, at: tock); need(mind.first == nil, "starts afresh when the Mac was asleep")
+var scene = song; m.now = { today }
+func live(_ s: Sight, _ seconds: Int) { scene = s; for _ in 0..<(seconds * 4) { today += 0.25; run(0.25) } }
+m.perform(.idle); run(1); f.overlay.say(""); m.sight = { scene }; let ears = f.stage.body.phones
+live(song, 32); need(m.listening && !ears.isHidden && m.doing == .music, "puts on headphones when there is music"); snap("Music")
+live(film, 60); need(m.doing == .watching && m.habit == .popcorn && m.mode == .habit && m.seated && ears.isHidden, "sits down with popcorn for a film"); snap("Film")
+var still = true; for _ in 0..<45 { live(film, 1); if m.habit != .popcorn || !m.seated { still = false } }; need(still, "and stays for all of it")
+f.overlay.say(""); live(slides, 14); need(m.doing == .presenting, "sees that you are presenting"); live(slides, 26)
+need(m.mode == .sit && min(m.feet.x - floor.minX, floor.maxX - m.feet.x) < 0.3 * 280 && f.overlay.line.isEmpty, "goes and sits in a corner without a word"); snap("Slides")
+click(); run(0.2); need(f.overlay.line.isEmpty, "says nothing even when poked"); m.count(300); need(!f.overlay.line.isEmpty, "but answers when you set a timer"); m.stopCounting(); live(slides, 40)
+need(m.mode == .sit, "and goes back to her corner"); m.walk(to: spot); live(slides, 30); need(m.mode == .sit, "however often she is moved")
+live(desk, 220); need(m.doing == .working && m.mode == .habit && m.habit.desk, "brings her desk when you work")
+live(Sight(front: .work, sounding: [.music]), 40); need(m.listening && m.habit.desk && !ears.isHidden, "with headphones on if there is music"); snap("Work and music")
+var free = false; for _ in 0..<1200 where !free { live(desk, 1); if m.resting > 0 && m.mode != .habit { free = true } }   // ten minutes at the desk, and the time between habits on top
+need(free, "and takes a break from it")
+f.view.mouseDown(with: event(.leftMouseDown)); m.sight = nil; f.view.mouseUp(with: event(.leftMouseUp)); need(m.doing == nil && !m.listening, "forgets it all when turned off"); run(3); need(ears.isHidden, "and takes the headphones off")
+// Too much social media.
+need(["https://x.com/home", "https://www.instagram.com/", "https://old.reddit.com/r/mac", "https://www.youtube.com/shorts/abc", "https://www.linkedin.com/feed/"].allSatisfy(Feed.isSocial), "knows social media by its address")
+need(!["https://netflix.com/", "https://www.instagram.com/direct/inbox", "https://x.com/messages", "https://www.youtube.com/watch?v=1", "https://example.com/?u=https://x.com", "https://notreddit.com", "file:///x.com", ""].contains(where: Feed.isSocial), "and leaves messages, videos and other sites alone")
+var tally = Scroll(), tick = today
+func scrolling(_ on: Bool, _ seconds: Int, away: TimeInterval = 0) { for _ in 0..<(seconds / 5) { tick += 5; tally.see(Feed(on: on, away: away), at: tick) } }
+scrolling(true, 1000); scrolling(false, 200); scrolling(true, 100); need(!tally.enough && tally.spent > 1050, "a short look elsewhere does not start the count again"); scrolling(true, 150); need(tally.enough, "twenty minutes is enough")
+scrolling(false, 320); need(tally.spent == 0, "a real break does"); scrolling(true, 1500, away: 300); need(!tally.enough, "a page left open is not scrolling")
+scrolling(true, 600); tick += 7200; tally.see(Feed(on: true), at: tick); need(tally.spent < 60, "nor is a night asleep")
+var social = true; m.perform(.idle); run(1); f.overlay.say(""); m.feed = { Feed(on: social) }
+for _ in 0..<1300 where !m.scolding { today += 1; run(0.25); if m.mode == .habit || m.mode == .routine { m.perform(.idle) } }
+while m.scolding && m.mode != .sulk { run(0.1) }
+for _ in 0..<60 { today += 5; run(0.25) }
+need(m.mode == .sulk && !f.overlay.line.isEmpty, "turns her back on you after too much of it"); snap("Scrolling")
+social = false; run(5.5); need(m.mode != .sulk && !m.scolding, "and forgives you when you stop"); m.feed = nil; run(2.5)
+
+// Windows to climb. Two of them, the front one over part of the other's edge.
+let wide = Pane(id: 1, frame: CGRect(x: floor.minX + 100, y: floor.minY + 100, width: 1200, height: 420)), front = Pane(id: 2, frame: CGRect(x: floor.minX + 500, y: floor.minY + 200, width: 400, height: 500))
+let seen = Ledge.all([front, wide], in: floor, side: 40)
+need(seen.count == 2 && seen[1].spans.count == 2 && !seen[1].holds(floor.minX + 700) && seen[1].holds(floor.minX + 300) && seen[0].holds(floor.minX + 700), "only the part of an edge that shows is for sitting")
+need(!seen[1].holds(floor.minX + 150), "keeps clear of the close button")
+need(Ledge.all([Pane(id: 3, frame: floor), Pane(id: 4, frame: CGRect(x: floor.minX, y: floor.minY, width: 100, height: 300))], in: floor, side: 40).isEmpty, "not on full screen or tiny windows")
+var house = [wide]; m.perform(.idle); run(1.5); m.panes = { _ in house }
+func until(_ mode: Mode, _ most: Int = 400) { for _ in 0..<most where m.mode != mode { run(0.05) } }
+let bones = f.stage.body
+need(m.climb(), "finds a window"); until(.hang); need(m.mode == .hang, "jumps up and hangs from it"); run(0.8)
+need(abs(CGFloat(bones.hand[0].simdWorldPosition.y) * 280 + m.feet.y - wide.frame.maxY) < 25, "her hands are on its edge"); snap("Hang")
+until(.ledge); run(2.5); need(m.mode == .ledge && m.seated && chair.isHidden && abs(m.feet.y + m.rest - wide.frame.maxY) < 2, "sits down on the edge without a chair"); snap("Ledge")
+var knees: [Float] = [], high: [Float] = []; for _ in 0..<80 { run(0.05); knees.append(m.pose.knee[0]); high.append(bones.hips.simdWorldPosition.y) }
+need(knees.max()! - knees.min()! > 0.3 && high.max()! - high.min()! < 0.012, "swings her legs and nothing else")
+let where_ = m.feet; house = [Pane(id: 1, frame: wide.frame.offsetBy(dx: 60, dy: -50))]; run(0.2)
+need(abs(m.feet.x - where_.x - 60) < 1 && abs(m.feet.y - where_.y + 50) < 2 && m.mode == .ledge, "rides along when it moves")
+let laugh = m.pats; mouse = CGPoint(x: m.feet.x, y: m.feet.y + m.brow * 280 - m.sunk * 280)
+for i in 0..<40 { mouse.x = m.feet.x + (i % 8 < 4 ? -22 : 22); run(0.04) }
+need(m.pats > laugh && m.mode == .ledge, "can be patted up there"); mouse.x = m.feet.x; run(0.1)
+click(); run(0.1); need(m.mode == .fall, "hops when poked"); until(.ledge, 60); need(m.mode == .ledge, "and lands on it again"); mouse.x += 400; run(1.5)
+m.ask(.bow); until(.bow, 100); need(m.mode == .bow && m.feet.y == floor.minY, "comes down first when asked for something else"); run(3)
+m.panes = nil; m.perform(.idle); run(1); m.panes = { _ in house }
+_ = m.climb(); until(.ledge); run(1.5); house = [front, house[0]].map { Pane(id: $0.id, frame: $0.id == 2 ? CGRect(x: m.feet.x - 200, y: floor.minY + 200, width: 400, height: 500) : $0.frame) }; run(0.1)
+need(m.mode == .fall, "falls when another window covers her place"); run(1.5); house = [wide]
+_ = m.climb(); until(.ledge); run(1); house = []; run(0.1); need(m.mode == .fall, "or when it is closed"); run(1.5); need(m.feet.y == floor.minY, "back to the floor")
+house = [Pane(id: 5, frame: CGRect(x: floor.minX + 100, y: floor.minY + 100, width: 1200, height: 770))]
+need(m.climb(), "a window without room above it will do"); until(.hang); var top = m.feet.y, low = m.feet.y; for _ in 0..<120 where m.mode == .hang { run(0.05); if m.mode == .hang { top = max(top, m.feet.y); low = min(low, m.feet.y) } }
+need(top - low > 10 && m.mode != .ledge, "for a pull-up"); run(3); need(m.feet.y == floor.minY, "and she drops down again")
+house = [wide]; m.perform(.idle); run(0.5); mouse = CGPoint(x: m.feet.x, y: m.feet.y + 0.9 * tall * 280); f.view.mouseDown(with: event(.leftMouseDown))
+for _ in 0..<30 { mouse.x += (floor.midX - mouse.x) * 0.2; mouse.y += (wide.frame.maxY + 260 - mouse.y) * 0.2; f.view.mouseDragged(with: event(.leftMouseDragged)); run(0.05) }
+f.view.mouseUp(with: event(.leftMouseUp)); until(.ledge, 60); need(m.mode == .ledge, "sits where you drop her"); mouse.x += 400; run(1)
+m.sight = { slides }; for _ in 0..<60 { today += 0.5; run(0.5) }; need(m.mode == .sit && m.feet.y == floor.minY, "comes down when you present"); m.sight = nil
+_ = { m.perform(.idle); run(1.5); m.climb(); until(.ledge); run(1) }(); m.panes = nil; need(m.mode == .fall, "comes down when it is turned off"); run(2)
+house = []; m.panes = { _ in house }; f.overlay.say(""); m.askUp(); run(2); need(m.mode != .leap && !f.overlay.line.isEmpty, "says so when there is nothing to climb"); m.panes = nil
 m.now = { Date() }; m.onRing = {}; m.late = false; m.memory = Memory()
 m.perform(.idle); run(1); m.walk(to: spot); run(4); m.perform(.idle)
 m.ask(.yawn); run(1.6); snap("yawn"); run(2.2); need(m.mode == .idle, "finishes a yawn")
@@ -228,7 +318,9 @@ need(f.stage.body === same && f.stage.style == mix, "changes her face, height an
 let was = m.feet; run(30); need(m.mode == .idle && m.feet == was, "stays put while being customised"); m.posing = false
 var odd = true
 for _ in 0..<6 { let s = Style.surprise(); m.wear(s); run(0.2); if f.stage.style != s || f.stage.scene.rootNode.childNodes.count != 5 { odd = false } }
-need(odd, "surprise looks all work"); m.wear(look.style); run(0.5)
+need(odd, "surprise looks all work")
+need((0..<40).allSatisfy { _ in let s = Style.surprise(.male); return s.gender == .male && s.nature.gender == .male && s.bottom != .skirt }, "a surprise for a man is still a man")
+m.wear(look.style); run(0.5); need(Habit.little.filter { !m.habits.contains($0) } == (look.gender == .male ? [.twirl, .nails] : []), "men leave out twirling hair and checking nails")
 // Settings are kept, and the login switch always shows what macOS says.
 do {
     struct No: Error {}
@@ -236,10 +328,10 @@ do {
     var on = false, refuse = false, changes = 0
     let login = Preferences.Login(isOn: { on }, set: { if refuse { throw No() }; on = $0 }, waiting: { false })
     let p = Preferences(d, login: login); p.changed = { changes += 1 }
-    need(p.height == 280 && p.chatty && p.notices && p.focus == 25 && p.rest == 5 && p.chime && !p.login && p.isNew, "settings start as before")
-    p.height = 380; p.chatty = false; p.notices = false; p.focus = 45; p.rest = 10; p.chime = false; p.welcomed()
+    need(p.height == 280 && p.chatty && p.notices && !p.activities && !p.nudges && p.climbs && p.focus == 25 && p.rest == 5 && p.chime && !p.login && p.isNew, "settings start as before")
+    p.height = 380; p.chatty = false; p.notices = false; p.activities = true; p.nudges = true; p.climbs = false; p.focus = 45; p.rest = 10; p.chime = false; p.welcomed()
     let q = Preferences(d, login: login)
-    need(changes == 6 && q.height == 380 && !q.chatty && !q.notices && q.focus == 45 && q.rest == 10 && !q.chime && !q.isNew, "settings are there next time")
+    need(changes == 9 && q.height == 380 && !q.chatty && !q.notices && q.activities && q.nudges && !q.climbs && q.focus == 45 && q.rest == 10 && !q.chime && !q.isNew, "settings are there next time")
     p.openAtLogin(true); need(p.login && p.loginNote == nil, "opens at login when asked")
     refuse = true; p.openAtLogin(false); need(p.login && p.loginNote != nil, "says so when macOS refuses")
     d.removePersistentDomain(forName: own); d.set("bob", forKey: "look"); need(!Preferences(d, login: login).isNew, "does not welcome someone who already has a character")
@@ -274,12 +366,13 @@ for (i, tie) in Tied.allCases.enumerated() where i % Look.allCases.count == shar
 }
 need((try? JSONDecoder().decode(Style.self, from: JSONSerialization.data(withJSONObject: ["hair": "bob"])))?.tied == .original, "opens presets saved before hair could be tied")
 func older(_ hair: String) -> Style? { try? JSONDecoder().decode(Style.self, from: JSONSerialization.data(withJSONObject: ["hair": hair])) }
+need(older("bob")?.gender == .female, "opens presets saved before there were men")
 need(older("original")?.tufts == true && older("bob")?.tufts == false, "older presets keep or lack the double cowlick as before")
-// Every garment builds and shows. The five test runs share them out.
+// Every garment builds and shows. The test runs share them out.
 let share = Look.allCases.firstIndex(of: Look(rawValue: CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "original") ?? .original)!
-for (i, t) in Top.allCases.enumerated() where i % 5 == share {
+for (i, t) in Top.allCases.enumerated() where i % Look.allCases.count == share {
     for (k, b) in Bottom.allCases.enumerated() {
-        var s = Look.allCases[(i + k) % 5].style; s.top = t; s.bottom = b; s.topPattern = Pattern.allCases[(i + k) % Pattern.allCases.count]; s.bottomPattern = Pattern.allCases[(i + 2 * k) % Pattern.allCases.count]
+        var s = Look.allCases[(i * 4 + k) % Look.allCases.count].style; s.top = t; s.bottom = b; s.topPattern = Pattern.allCases[(i + k) % Pattern.allCases.count]; s.bottomPattern = Pattern.allCases[(i + 2 * k) % Pattern.allCases.count]
         s.headwear = Headwear.allCases[(i * 3 + k) % Headwear.allCases.count]; s.glasses = k == 0; s.scarf = k == 1; s.apron = k == 2
         let made = Body(s); made.hold(Stance(), grounded: true)
         var points = 0, sound = true

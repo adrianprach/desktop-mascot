@@ -5,6 +5,7 @@ import simd
 enum Hair: String, Choice {
     case original, blazer, buns, bob, ponytail
     case pixie, rounded, neatBob, lob, layered, long, hime, waves, curls, mullet, wolf, wild
+    case crop, tousled, spiky, shoulderTail, swept
     var label: String {
         switch self {
         case .original: "Long and Messy"
@@ -24,13 +25,21 @@ enum Hair: String, Choice {
         case .mullet: "Mullet"
         case .wolf: "Wolf Cut"
         case .wild: "Wild Bedhead"
+        case .crop: "Short Crop"
+        case .tousled: "Short and Tousled"
+        case .spiky: "Short and Spiky"
+        case .shoulderTail: "Short with a Thin Tail"
+        case .swept: "Swept Up, Pale Streak"
         }
     }
+    /// Short at the back and sides, so the ears and nape show.
+    var cropped: Bool { [.crop, .tousled, .spiky, .shoulderTail, .swept].contains(self) }
     var designed: Bool { [.original, .blazer, .buns, .bob, .ponytail].contains(self) }
     /// Where the tips hang, in the hair's own heights: the chin is at 0.78 and the shoulders near 0.68.
     var tip: Float {
         switch self {
         case .pixie: 0.825
+        case .crop, .tousled, .spiky, .shoulderTail, .swept: 0.846
         case .rounded: 0.795
         case .neatBob, .bob: 0.762
         case .blazer, .curls: 0.725
@@ -54,7 +63,7 @@ enum Hair: String, Choice {
     /// How far a lock swings from side to side on its way down, and how often.
     var wave: (Float, Float) { switch self { case .waves: (0.0085, 2.3); case .curls: (0.0105, 4.2); case .wild: (0.0070, 2.2); case .layered: (0.0030, 1.4); case .wolf: (0.0045, 1.8); default: (0, 0) } }
     var full: Float { switch self { case .curls: 1.13; case .wild: 1.10; case .waves: 1.05; case .rounded: 1.04; default: 1 } }
-    var ownFringe: Fringe { switch self { case .pixie, .rounded: .side; case .neatBob, .hime: .blunt; case .waves: .curtain; default: .wispy } }
+    var ownFringe: Fringe { switch self { case .pixie, .rounded, .crop, .spiky: .side; case .neatBob, .hime: .blunt; case .waves, .shoulderTail: .curtain; case .swept: .back; default: .wispy } }
 }
 enum Fringe: String, Choice { case original, blunt, short, wispy, curtain, side, back
     var label: String {
@@ -122,6 +131,7 @@ extension Body {
         fringe()
         let tie = style.tie
         if tie == .original || tie.half { looseHair() } else { framing(style.hair.tip > 0.76 ? 800 : 728); combed([-1, 1]); combedSides(both: true) }
+        if tie == .original { looseEnds() }
         crownMarks(); flecks()
         if style.tufts { tufts() }
         if [.original, .wolf, .wild, .layered].contains(style.hair) { wisps() }
@@ -171,6 +181,7 @@ extension Body {
         case .side:
             cutFringe([([(-34, 976), (14, 958), (68, 922), (96, 838)], 0.021, 0.000), ([(-35, 976), (0, 954), (48, 915), (86, 858)], 0.020, 0.003), ([(-36, 976), (-16, 950), (20, 914), (62, 868)], 0.018, 0.006),
                        ([(-36, 975), (-30, 946), (-10, 912), (26, 872)], 0.015, 0.008), ([(-38, 975), (-66, 940), (-88, 898), (-96, 838)], 0.018, 0.000), ([(-37, 975), (-54, 944), (-68, 906), (-72, 862)], 0.014, 0.003), ([(-37, 975), (-43, 944), (-44, 910), (-34, 876)], 0.012, 0.005)])
+        case .back where style.hair == .swept: sweptUp()
         case .back:
             // Drawn up from the hairline and over the top.
             for i in 0..<11 {
@@ -192,9 +203,19 @@ extension Body {
         if end > 0.72 || h == .lob || h == .wild {
             // Short: rounded over the back of the head, tips tucked in or flicked out.
             let turnIn: Float = h == .neatBob || h == .rounded ? 0.106 : h == .lob ? 0.120 : 0.118
+            if h.cropped {
+                curtain(17, bottom: 0.824, reach: (0.101, 0.074), jag: 0.030, wide: 0.019, around: 1.10, seed: 3, flat: 0.92)
+                // Tousled on top: short locks from the crown, their ends lifting off.
+                let c = Body.skull
+                for row in 0..<2 { for i in 0..<13 where !(row == 0 && cos(Float(i) / 13 * 2 * .pi) > 0.45) {
+                    let a = (Float(i) + Float(row) * 0.5) / 13 * 2 * .pi, u = Float((i * 7 + row * 3) % 5) / 5, x = sin(a), z = cos(a), low: Float = row == 0 ? 0.892 + 0.022 * u : 0.948 + 0.014 * u, r: Float = row == 0 ? 0.112 : 0.098
+                    lock([V3(x * 0.018, 0.996 + 0.008 * u, c.z - 0.016 + z * 0.018), V3(x * 0.066, 0.990 + 0.010 * u, c.z + z * 0.062), V3(x * r * 0.97, mix(low, 0.985, 0.50), c.z + z * r * 0.94), V3(x * (r + 0.004), low, c.z + z * r)], [(0.006, 0.004), (0.018, 0.007), (0.017, 0.008), (0.0005, 0.0005)], dark: i % 3 == 0 ? 0.12 : 0)
+                } }
+            } else {
             curtain(8, bottom: end + 0.016, reach: (0.110 * full, 0.100 * full), jag: h.jag, wide: 0.034, dark: 0.9, around: 1.0, flat: 0.96)
             // Very short cuts lie in two rows, so the back of the head stays round.
             if end > 0.78 { curtain(10, bottom: end + 0.004, reach: (0.119 * full, 0.104 * full), jag: h.jag, wide: 0.030, around: 1.22, seed: 3, flat: 0.98) } else { curtain(12, bottom: end, reach: (0.123 * full, turnIn * full), jag: h.jag, wide: 0.030, around: 1.22, seed: 1, flat: 0.98) }
+            }
             if h == .curls || h == .wild { curtain(9, bottom: end + 0.050, reach: (0.127 * full, 0.130 * full), jag: h.jag + 0.020, wide: 0.028, around: 1.18, seed: 2, flat: 0.96) }
         } else {
             mane(end)
@@ -203,6 +224,12 @@ extension Body {
         let front = h == .mullet ? 0.800 : h == .wolf ? 0.730 : max(end, h == .curls ? 0.735 : 0.560)
         for s in [Float(-1), 1] {
             let j = h.jag * (s < 0 ? 0.2 : -0.2)
+            if h.cropped {
+                // Short at the sides, so the ear shows, with a small sideburn.
+                lock([V3(s * 0.064, 0.956, 0.026), V3(s * 0.099, 0.918, 0.034), V3(s * 0.095, 0.880, 0.030), V3(s * 0.088, 0.846, 0.028)], [(0.008, 0.005), (0.014, 0.008), (0.009, 0.006), (0.0005, 0.0005)])
+                lock([V3(s * 0.068, 0.956, -0.004), V3(s * 0.108, 0.920, -0.012), V3(s * 0.106, 0.888, -0.016), V3(s * 0.102, 0.868, -0.014)], [(0.008, 0.005), (0.017, 0.009), (0.013, 0.008), (0.0005, 0.0005)], dark: 0.08)
+                continue
+            }
             if h == .pixie {
                 lock([V3(s * 0.064, 0.956, 0.026), V3(s * 0.101, 0.912, 0.030), V3(s * 0.102, 0.872, 0.022), V3(s * 0.095, 0.832 + j, 0.026)], [(0.008, 0.005), (0.016, 0.009), (0.013, 0.008), (0.0005, 0.0005)])
                 lock([V3(s * 0.070, 0.950, -0.010), V3(s * 0.112, 0.905, -0.022), V3(s * 0.117, 0.862, -0.030), V3(s * 0.114, 0.818 - j, -0.036)], [(0.008, 0.005), (0.018, 0.010), (0.016, 0.010), (0.0005, 0.0005)], dark: 0.08)

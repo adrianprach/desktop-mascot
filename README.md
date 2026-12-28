@@ -2,7 +2,7 @@
 
 # openwaifu
 
-A little 3D anime companion who lives on your Mac desktop. She walks along the bottom of the screen, sits down, dances, dozes off, and reacts when you pat her or pick her up.
+A little 3D anime companion who lives on your Mac desktop. Pick a woman or a man: they walk along the bottom of the screen, sit down, dance, doze off, and react when you pat them or pick them up.
 
 ![openwaifu demo: Noa walks in, you choose who comes from the welcome window, they show their moves and little habits, one tries on outfits, then Pip, Mira and the others join in](docs/demo.gif)
 
@@ -12,19 +12,24 @@ A little 3D anime companion who lives on your Mac desktop. She walks along the b
 
 The welcome window lets you choose the first time you open the app, and you can switch whenever you like.
 
-![The welcome window, with all seven characters standing in a row and Noa waving](docs/welcome.png)
+![The welcome window, with the women standing in a row, Noa waving, and a switch to the men](docs/welcome.png)
 
-There are seven: drowsy **Noa**, cool **Remy**, cosy **Plum**, lively **Juno**, strict **Tess**, cheeky **Pip** and smug **Mira**. Each has her own lines, way of standing and walk.
+There are eleven. The women are drowsy **Noa**, cool **Remy**, cosy **Plum**, lively **Juno**, strict **Tess**, cheeky **Pip** and smug **Mira**. The men are quiet **Rei**, unbothered **Sora**, dramatic **Zephyr** and cynical **Kaelen**. Each has their own lines, way of standing and walk.
 
-## What she can do
+## What they can do
+
+This says she, but the men do all of it too, apart from two of the little habits.
 
 - **Move around freely.** She floats above your other windows, and only her body catches clicks.
 - **React to you.** Stroke her head, poke her, or drag her somewhere else and let go.
 - **Keep herself busy.** She waves, stretches, spins, thinks, yawns, kneels, dances, and brings out a chair to sit on. Between those come 21 little habits, like reading a newspaper, twirling her hair, checking her phone, warming her hands on a can, or daydreaming at a desk.
 - **Keep time for you.** Set a timer and she holds up a clock and waves when it is done. In focus sessions she studies at her desk for 25 minutes, then calls a 5 minute break. You can change both lengths in Settings.
-- **Notice your day.** She says good morning, tells you when it is late, asks for the charger, and welcomes you back. She only looks at the time, the battery and how long the Mac has been idle, and nothing is stored or sent. Turn it off in Settings or with Notice My Day in her menu.
-- **Change her look.** Mix 17 haircuts, 7 fringe settings and 18 tie settings with 15 tops, patterns, hats, glasses, scarves, shoes and colours.
-- **Save your favourites.** There are 16 ready-made looks, or press Surprise Me and save the result as a preset.
+- **Notice your day.** She says good morning, tells you when it is late, asks for the charger, and welcomes you back. For this she only looks at the time, the battery and how long the Mac has been idle, and nothing is stored or sent. Turn it off in Settings or with Notice My Day in her menu.
+- **Join in with what you are doing.** Off until you turn it on in Settings. She puts on headphones when you play music, brings popcorn to a film, studies beside you while you work, and sits quietly in a corner during calls and presentations. She only sees which app is in front, which apps are playing sound, using the microphone or keeping the screen on, and how long the Mac has been idle. For this she cannot see what is in them or which website is open, and nothing is stored or sent.
+- **Climb on your windows.** She jumps up, pulls herself onto the top edge, sits there swinging her legs, and rides along when you move the window. Drop her on an edge to seat her yourself. Windows with no room above them get a pull-up instead. She only knows where your windows are, not what is in them, and you can turn it off in Settings.
+- **Nudge you off social media.** Off until you turn it on. After 20 minutes of scrolling she turns her back until you stop. macOS asks you once for each browser. She checks the address of the page in front against a short list and forgets it. This works in Safari, Chrome, Brave, Edge, Arc, Vivaldi and Opera, but Firefox and Zen cannot be asked.
+- **Change her look.** Mix 22 haircuts, 7 fringe settings and 18 tie settings with 19 tops, patterns, hats, glasses, gloves, scarves, shoes and colours, on a woman or a man.
+- **Save your favourites.** There are 20 ready-made looks, or press Surprise Me and save the result as a preset.
 - **Suit you.** Settings has her size, speech bubbles, the timer sound, opening when you log in, and the folder with your dances.
 
 ## Try it

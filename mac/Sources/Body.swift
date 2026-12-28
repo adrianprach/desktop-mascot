@@ -9,6 +9,8 @@ final class Body {
     struct Tint { var hair, hairDark, light, cloth, top, cuff, legs, sock, shoe, sole, skirt, skirtDark, edging, extra: V3 }
     let tint: Tint
     let root = SCNNode()
+    /// Headphones, shown while there is music.
+    let phones = SCNNode()
     let hips = SCNNode(), waist = SCNNode(), chest = SCNNode(), neck = SCNNode(), head = SCNNode()
     /// While hair is being built: how the locks wave (width, how often), and the spring they all follow if not their own.
     var texture: (Float, Float) = (0, 0), swings: Int?
@@ -21,9 +23,13 @@ final class Body {
     let hairMaterial = Body.glossy(), hairLine = Body.outline(Body.hairSway)
     let skirtMaterial: SCNMaterial, skirtLine: SCNMaterial
     let plain = Body.toon(""), line = Body.outline(""), fine = Body.outline("", width: 0.0013), faceMaterial = Body.toon("", soft: true)
-    let topMaterial: SCNMaterial, topLine: SCNMaterial
+    let topMaterial: SCNMaterial, topLine: SCNMaterial, inner: SCNMaterial   // the last is the lining of an open coat
+    let fall = SCNNode()   // the long part of a cape
+    var streak = false   // set while drawing a pale streak in the hair
+    var man: Bool { style.gender == .male }
     /// Long tops hang over the skirt, so they move with it.
-    var fabric: SCNMaterial { style.top.longTop ? topMaterial : loose == nil ? plain : ribbon }
+    var onLining = false   // set while drawing something that goes with a coat's lining
+    var fabric: SCNMaterial { onLining ? inner : style.top.longTop ? topMaterial : loose == nil ? plain : ribbon }
     var fabricLine: SCNMaterial { style.top.longTop ? topLine : loose == nil ? line : ribbonLine }
     /// Each hand's own skin and outline, which bend its fingers.
     private(set) var grip: [[SCNMaterial]] = []
@@ -178,6 +184,26 @@ final class Body {
         lapShape + s.replacingOccurrences(of: "float lap;", with: "float lap;\nfloat chair;").replacingOccurrences(of: "#pragma body", with: "#pragma body\nfloat3 before = _geometry.position.xyz;") + seated(lift, extra)
     }
     static let skirtAll = sitting(skirtCover, 0, "_geometry.texcoords[0].y * 0.09")
+    /// Makes room for a leg swung out under a long top, as `skirtCover` does for the skirt. Cloth keeps a little of its layering, so pockets stay on the coat and the lining inside it.
+    static let legRoom = """
+
+    float2 flatTop = _geometry.position.xz;
+    float wideTop = length(flatTop);
+    if (wideTop > 0.002 && lap < 1.0) {
+        float2 way = flatTop / wideTop;
+        float here = dot(flatTop, way), push = 0.0;
+        for (int leg = 0; leg < 2; leg++) {
+            float3 along = leg == 0 ? legA : legB, top = float3(leg == 0 ? -0.0396 : 0.0396, -0.155, -0.0032);
+            float swung = smoothstep(0.06, 0.24, length(along.xz));
+            for (int k = 0; k < 6; k++) {
+                float3 c = top + along * (-0.028 + 0.026 * float(k));
+                float above = max(0.0, _geometry.position.y - c.y), r = 0.064;
+                if (above < r) { push = max(push, 0.85 * swung * (dot(c.xz, way) + sqrt(r * r - above * above) - here)); }
+            }
+        }
+        _geometry.position.xz += way * push * (1.0 - lap);
+    }
+    """
     static let topAll = sitting(topSway, topLift, "0.006 + clamp((out - 0.045 - 0.02 * t) * 0.35, 0.0, 0.012)")
         .replacingOccurrences(of: "float chair;", with: "float chair;\nfloat4x4 into;\nfloat4x4 outof;")
         .replacingOccurrences(of: "#pragma body\n", with: "#pragma body\n_geometry.position.xyz = (into * float4(_geometry.position.xyz, 1.0)).xyz; _geometry.normal = (into * float4(_geometry.normal, 0.0)).xyz;\n")
@@ -192,12 +218,12 @@ final class Body {
         guard style.top.longTop else { return }
         var m = hips.simdTransform; m.columns.3 += m.columns.1 * Body.topLift
         let out = NSValue(scnMatrix4: SCNMatrix4(m)), into = NSValue(scnMatrix4: SCNMatrix4(m.inverse))
-        for t in [topMaterial, topLine] { t.setValue(into, forKey: "into"); t.setValue(out, forKey: "outof") }
+        for t in [topMaterial, topLine, inner] { t.setValue(into, forKey: "into"); t.setValue(out, forKey: "outof") }
     }
 
     /// The same movement for cloth hung from the chest, whose heights are measured from 0.02 above the hips.
     static let topSway = skirtSway.replacingOccurrences(of: "clamp(-_geometry.position.y / 0.18, 0.0, 1.0)", with: "clamp(-(_geometry.position.y + 0.02) / 0.15, 0.0, 1.0)").replacingOccurrences(of: "_geometry.position.z += ahead *", with: "_geometry.position.z += 1.12 * ahead *").replacingOccurrences(of: "smoothstep(0.0, 0.55, drop)", with: "smoothstep(0.0, 0.72, drop)")
-        .replacingOccurrences(of: "float lap;", with: "float lap;\nfloat3 tie;") + "\n_geometry.position.xyz += tie * _geometry.texcoords[0].y * (1.0 - lap);"
+        .replacingOccurrences(of: "float lap;", with: "float lap;\nfloat3 tie;\nfloat3 legA;\nfloat3 legB;") + legRoom + "\n_geometry.position.xyz += tie * _geometry.texcoords[0].y * (1.0 - lap);"
     /// Ribbons and scarves on short tops.
     static let tieSway = """
     #pragma arguments
@@ -267,32 +293,33 @@ final class Body {
     /// All five share Original's build, measured from the photo. Only hair, face and clothes differ.
     let slim = V3(0.86, 1, 0.85)
     /// Tops and skirts are cut slim: narrower shoulders, straight down to a neat waist, then easing out to the hem.
-    func trim(_ y: Float) -> Float { 0.89 - 0.13 * smooth(0.69, 0.60, y) + 0.05 * smooth(0.55, 0.43, y) }
+    /// Men are straighter: broad at the shoulders and only a little in at the waist.
+    func trim(_ y: Float) -> Float { man ? 1.12 - 0.23 * smooth(0.69, 0.56, y) - 0.03 * smooth(0.55, 0.43, y) : 0.89 - 0.13 * smooth(0.69, 0.60, y) + 0.05 * smooth(0.55, 0.43, y) }
     /// A soft curve out from the waist to her hips, gone again by the hem.
-    func hipLine(_ y: Float) -> Float { 1 + 0.13 * smooth(0.590, 0.520, y) * smooth(0.350, 0.475, y) }
+    func hipLine(_ y: Float) -> Float { man ? 1 : 1 + 0.13 * smooth(0.590, 0.520, y) * smooth(0.350, 0.475, y) }
     /// Jackets, cardigans and vests are drawn long on the sheet. She wears them hip length and closer in, so the skirt shows and nothing hangs like a sack.
     /// Coats and the dress keep their length.
-    var hem: Float { style.top.coat ? 0.62 : 0.40 }
+    var hem: Float { style.top.length ?? (style.top.coat ? 0.62 : man ? 0.46 : 0.40) }
     private func fitted(_ p: V3) -> V3 {
         guard style.top.longTop else {
             // Short tops end at a high waist, where the skirt begins.
             let w = 1 - 0.045 * smooth(0.67, 0.57, p.y)
             return V3(p.x * w, p.y < 0.66 ? 0.66 - (0.66 - p.y) * 0.80 : p.y, p.z * w)
         }
-        let w = 1 - 0.12 * smooth(0.68, 0.615, p.y) + 0.02 * smooth(0.60, 0.46, p.y) - (style.top.coat ? 0 : 0.085 * smooth(0.53, 0.42, p.y))   // short hems hang straight instead of kicking out
+        let w = man ? 1 - 0.05 * smooth(0.68, 0.60, p.y) - (style.top.coat ? 0 : 0.05 * smooth(0.53, 0.42, p.y)) : 1 - 0.12 * smooth(0.68, 0.615, p.y) + 0.02 * smooth(0.60, 0.46, p.y) - (style.top.coat ? 0 : 0.085 * smooth(0.53, 0.42, p.y))   // short hems hang straight instead of kicking out
         return V3(p.x * w, p.y < 0.545 ? 0.545 - (0.545 - p.y) * hem : p.y, p.z * w)
     }
     /// Slim sleeves, set in to meet the shoulders. The whole arm goes through this, joints included, so it still bends cleanly.
-    static let sleeve: Float = 0.82
+    var sleeve: Float { man ? 0.89 : 0.82 }
     private func isArm(_ n: SCNNode) -> Bool { upperArm.contains { $0 === n } || foreArm.contains { $0 === n } || hand.contains { $0 === n } }
     private func slimArm(_ p: V3) -> V3 {
         let s: Float = p.x < 0 ? -1 : 1
-        return V3(s * (0.084 * 0.90 + (abs(p.x) - 0.084) * Body.sleeve), p.y, -0.002 + (p.z + 0.002) * Body.sleeve)
+        return V3(s * (0.084 * (man ? 1.13 : 0.90) + (abs(p.x) - 0.084) * sleeve), p.y, -0.002 + (p.z + 0.002) * sleeve)
     }
     /// Hands keep their own size inside the slim sleeves.
     private func handSize(_ i: Int, _ p: V3) -> V3 {
         let at = rest[ObjectIdentifier(hand[i])]!
-        return at + (p - at) * V3(0.94 / slim.x / Body.sleeve, 0.96, 0.94 / slim.z / Body.sleeve)
+        return at + (p - at) * V3(0.94 / slim.x / sleeve, 0.96, 0.94 / slim.z / sleeve)
     }
     /// Soft folds: cloth hangs in shallow waves that deepen toward its hem.
     func drape(_ p: V3, from: Float, to: Float, _ depth: Float = 0.07) -> Float {
@@ -300,7 +327,7 @@ final class Body {
         return 1 + depth * v * (0.65 * sin(a * 11 + p.y * 16) + 0.35 * sin(a * 23 - p.y * 31)) + 0.05 * smooth(0.665, 0.715, p.y)
     }
     /// The other four have fuller hair on top, so a slightly smaller head brings them to the same height.
-    var headSize: Float { style.hair == .original ? 0.642 : 0.625 }
+    var headSize: Float { (style.hair == .original ? 0.642 : 0.625) - (man ? 0.037 : 0) }
     /// Size of the whole figure, set with `headSize` so the body is not too long for the head.
     static let grown: Float = 0.984
     var size: Float { Body.grown * style.height.scale }
@@ -319,6 +346,10 @@ final class Body {
         var mesh = loose.map(shape.swinging) ?? shape
         if isArm(node) { mesh.points = mesh.points.map(slimArm) }
         if node !== head { mesh.points = mesh.points.map { $0 * slim } }
+        if man, let i = thigh.firstIndex(where: { $0 === node }) ?? shin.firstIndex(where: { $0 === node }) {
+            // Leaner legs, taken in round their own middle.
+            let x = (i == 0 ? -1 : 1) * 0.046 * slim.x; mesh.points = mesh.points.map { V3(x + ($0.x - x) * 0.86, $0.y, $0.z * 0.87) }
+        }
         if node === chest || node === hips || node === lining { mesh.points = mesh.points.map { V3($0.x * trim($0.y), $0.y, $0.z * trim($0.y)) } }
         if node === chest && !skirtTop { mesh.points = mesh.points.map(fitted) }
         if let i = hand.firstIndex(where: { $0 === node }) { mesh.points = mesh.points.map { handSize(i, $0) } }
@@ -349,9 +380,9 @@ final class Body {
         tint = Tint(hair: hair, hairDark: dark, light: light, cloth: cloth, top: vest ? rgb(208, 203, 194) : cloth, cuff: own || vest || style.top == .blazer ? style.top.cuff : cloth * 0.82,
                     legs: bare ? Body.skin : style.legColour.dot, sock: style.legColour.dot, shoe: shoe, sole: style.shoes == .canvas ? rgb(216, 210, 202) : shoe * 0.76,
                     skirt: skirt, skirtDark: skirt * (Body.skirtDark / Body.skirt), edging: simd_min(skirt * (rgb(88, 91, 101) / Body.skirt), V3(repeating: 0.92)), extra: style.extraColour.dot)
-        blouse = style.top.shape
+        blouse = style.top.rows
         let over = style.bottom == .skirt || style.top.coat ? Body.topAll : Body.topSnug
-        topMaterial = Body.toon(over); topLine = Body.outline(over)
+        topMaterial = Body.toon(over); topLine = Body.outline(over); inner = Body.toon(over)
         skirtMaterial = Body.toon(Body.skirtAll); skirtLine = Body.outline(Body.skirtAll)
         rest[ObjectIdentifier(root)] = .zero
         joint(hips, V3(0, 0.5, 0), root)
@@ -359,7 +390,7 @@ final class Body {
         joint(chest, V3(0, 0.615, 0), waist)
         joint(neck, V3(0, 0.742, -0.006), chest)
         joint(head, V3(0, 0.755, 0), neck)
-        buildLegs(); style.bottom == .skirt ? buildSkirt() : buildTrousers(); style.top == .sailor ? buildTorso() : dress(); buildArms(); buildHead(); buildHair(); buildAccessories()
+        buildLegs(); style.bottom == .skirt ? buildSkirt() : buildTrousers(); style.top == .sailor ? buildTorso() : dress(); buildArms(); buildHead(); buildHair(); buildAccessories(); buildCape(); buildPhones()
         root.simdScale = V3(repeating: size)
         head.simdScale = V3(0.905, 1, 0.97) * headSize
         waist.simdPosition.y += 0.010; head.simdPosition.y += 0.006 + 0.013   // room for her neck to show
@@ -369,7 +400,7 @@ final class Body {
             foot[i].simdScale = V3(0.86, 1, 0.95)
             foot[i].simdPosition.x -= (i == 0 ? -1 : 1) * 0.003
         }
-        addHelpers(); bind([plain, line, fine, ribbon, ribbonLine, topMaterial, topLine]); layTop()
+        addHelpers(); bind([plain, line, fine, ribbon, ribbonLine, topMaterial, topLine, inner]); layTop()
         assemble()
         setHair([V3](repeating: .zero, count: Swing.hair.count)); setTie(.zero); setSkirt(.zero); setFingers(Stance.open)
         faceMaterial.diffuse.contents = Face.draw(expression, style)
@@ -383,15 +414,18 @@ final class Body {
     func setTie(_ way: V3) {
         // Her smooth surface is drawn from the root, not the chest. Long tops are laid from the hips (see `layTop`).
         let back = waist.simdOrientation * chest.simdOrientation, v = style.top.longTop ? back.act(way * V3(0.6, 0.6, 0.4)) : (hips.simdOrientation * back).act(way)   // a tie under a jacket is held in
-        for m in style.top.longTop ? [topMaterial, topLine] : [ribbon, ribbonLine] { m.setValue(NSValue(scnVector3: SCNVector3(v)), forKey: "tie") }
+        for m in style.top.longTop ? [topMaterial, topLine, inner] : [ribbon, ribbonLine] { m.setValue(NSValue(scnVector3: SCNVector3(v)), forKey: "tie") }
     }
     /// `chair` runs from standing or kneeling (0) to sitting on a chair (1).
     func setSkirt(_ v: V3, lap: Float = 0, chair: Float = 0) {
         lining.simdScale = V3(1, 1 - 0.62 * chair, 1)
-        for m in [skirtMaterial, skirtLine, topMaterial, topLine] { m.setValue(NSValue(scnVector3: SCNVector3(v)), forKey: "legs"); m.setValue(NSNumber(value: lap), forKey: "lap"); m.setValue(NSNumber(value: chair), forKey: "chair") }
+        // A lining is folded flat on a chair and would show through; a cape gathers up.
+        inner.colorBufferWriteMask = chair > 0.35 ? [] : .all; inner.writesToDepthBuffer = chair <= 0.35
+        fall.simdScale = V3(1 - 0.12 * chair, 1 - 0.50 * chair - 0.30 * lap * (1 - chair), 1 - 0.42 * chair)
+        for m in [skirtMaterial, skirtLine, topMaterial, topLine, inner] { m.setValue(NSValue(scnVector3: SCNVector3(v)), forKey: "legs"); m.setValue(NSNumber(value: lap), forKey: "lap"); m.setValue(NSNumber(value: chair), forKey: "chair") }
         for (i, key) in ["legA", "legB"].enumerated() {
             let d = NSValue(scnVector3: SCNVector3(thigh[i].simdOrientation.act(V3(0, -1, 0))))
-            for m in [skirtMaterial, skirtLine] { m.setValue(d, forKey: key) }
+            for m in [skirtMaterial, skirtLine, topMaterial, topLine, inner] { m.setValue(d, forKey: key) }
         }
     }
     /// A new face, height or nature on the same build.
@@ -471,6 +505,7 @@ final class Body {
             attach(strand([-0.98, -0.62, -0.3, 0, 0.3, 0.62, 0.98].map { over($0, 0.022, 0.0010) }, [(0.0075, 0.0024), (0.0075, 0.0024)], color: tint.shoe * 0.68, steps: 30, out: up), to: c, plain, fine)
             let seam: [V3] = [over(-0.66, 0.034, 0.0008), over(-0.60, 0.050, 0.0008), over(-0.42, 0.064, 0.0008), over(0, 0.069, 0.0008), over(0.42, 0.064, 0.0008), over(0.60, 0.050, 0.0008), over(0.66, 0.034, 0.0008)]
             attach(strand(seam, [(0.0014, 0.0011), (0.0014, 0.0011)], color: Body.ink, steps: 30, out: up), to: c, plain, nil)
+            if style.bottom != .trousers { bootShaft(s, x, b, 0.82) }
             if style.shoes == .boots && style.bottom != .trousers {
                 // A soft shaft up to the calf, with a stitched top edge.
                 attach(shaded(stack([(0.052, 0.0215, 0.026, 0.026), (0.075, 0.0262, 0.0305, 0.0305), (0.105, 0.0272, 0.0315, 0.0325), (0.140, 0.0290, 0.0330, 0.0370), (0.146, 0.0300, 0.0340, 0.0382), (0.149, 0.0255, 0.0290, 0.0335)], x: x, z: -0.006, color: tint.shoe, steps: 6, segments: 40)) { p in 1.06 - 0.20 * smooth(0.008, 0.028, abs(p.x - x)) }, to: b, plain, line)
@@ -688,6 +723,7 @@ final class Body {
             let upper = [shoulder + V3(-s * 0.012, 0.018, 0), shoulder + V3(s * 0.010, -0.02, 0), elbow, elbow + V3(s * 0.004, -0.022, 0)]
             let puff = style.top.puff, short = style.top.shortSleeves, sleeveColour = short ? Body.skin : tint.top
             func dyed(_ m: Mesh, _ middle: [V3]) -> Mesh {
+                if style.top == .slipped { var m = m; for i in m.points.indices where m.points[i].y > 0.640 { m.colors[i] = Body.jacket }; return m }   // the coat has slid down to here
                 guard style.topPattern != .plain, m.colors[0] != Body.skin, style.top != .vest, style.top != .pinafore else { return m }
                 var m = m; for i in m.points.indices { let p = m.points[i], c = curve(middle, 0.5); m.colors[i] = style.topPattern.on(m.colors[i], atan2(p.x - c.x, p.z) * 0.032, p.y * 1.02) }; return m
             }
@@ -728,7 +764,7 @@ final class Body {
             for f in [(0.30, 2.6, 0.38, 1.3, 0.0016), (0.40, 0.3, 0.34, 1.2, 0.0013), (0.75, 0.9, 0.60, 0.7, 0.0015), (0.75, 1.7, 0.62, 1.9, 0.0016), (0.75, 2.5, 0.64, 2.4, 0.0013), (0.75, 0.1, 0.63, -0.1, 0.0014), (0.75, 4.2, 0.62, 4.0, 0.0015), (0.75, 5.1, 0.63, 5.3, 0.0014), (0.32, 3.8, 0.38, 4.9, 0.0014)] as [(Float, Float, Float, Float, Float)] {
                 sleeve(lower, lowerSize, (f.0, f.1), (f.2, f.3), f.4, b)
             }
-            let cuff = stack([(0.454, 0.017, 0.019, 0.019), (0.456, 0.0212, 0.024, 0.024), (0.485, 0.0222, 0.025, 0.025), (0.488, 0.017, 0.019, 0.019)], x: wrist.x, z: wrist.z, color: tint.cuff)
+            let cuff = man ? stack([(0.452, 0.020, 0.022, 0.022), (0.454, 0.0246, 0.0275, 0.0275), (0.485, 0.0250, 0.0280, 0.0280), (0.488, 0.019, 0.021, 0.021)], x: wrist.x, z: wrist.z, color: tint.cuff) : stack([(0.454, 0.017, 0.019, 0.019), (0.456, 0.0212, 0.024, 0.024), (0.485, 0.0222, 0.025, 0.025), (0.488, 0.017, 0.019, 0.019)], x: wrist.x, z: wrist.z, color: tint.cuff)
             if !short { attach(cuff, to: b, plain, line) }
             }
             if style.top == .track {
@@ -739,7 +775,7 @@ final class Body {
                     }
                 }
             }
-            finishSleeve(s, wrist, a, b, at: { curve(upper, $0) })
+            finishSleeve(s, wrist, a, b, at: { curve(upper, $0) }); finishCoat(s, wrist, a, b) { curve(upper, $0) }
             for y in style.top == .sailor ? [Float(0.466), 0.476] : style.top == .scarf ? [Float(0.465), 0.476] : [] {
                 attach(stack([(y - 0.0036, 0.0222, 0.0250, 0.0250), (y, 0.0236, 0.0264, 0.0264), (y + 0.0036, 0.0222, 0.0250, 0.0250)], x: wrist.x, z: wrist.z, color: style.top == .scarf ? rgb(136, 54, 62) : Body.red), to: b, plain, nil)
             }
@@ -751,21 +787,25 @@ final class Body {
             let knuckles = digits.flatMap { d in [h(d.1, 409, d.0), h(d.1 + 0.4, mix(409, d.3, 0.42), d.0), h(mix(d.1, d.2, 0.6), mix(409, d.3, 0.72), d.0)].map(bone) } + [bone(h(-3, 442, 11)), bone(h(-11.5, 417, 18))]
             let bends = Body.grasp(knuckles), skin = Body.toon(bends), edge = Body.outline(bends, width: 0.0013)
             grip.append([skin, edge])
-            attach(strand([h(1, 468, 0), h(2, 446, 1), h(3.5, 426, 1), h(6, 408, 0.5), h(6, 401, 0.5)], [(0.0130, 0.0110), (0.0155, 0.0122), (0.0180, 0.0118), (0.0175, 0.0072), (0.0130, 0.0040)], color: Body.skin, steps: 24, segments: 28, out: flat), to: c, skin, edge)
+            attach(strand([h(1, 468, 0), h(2, 446, 1), h(3.5, 426, 1), h(6, 408, 0.5), h(6, 401, 0.5)], [(0.0130, 0.0110), (0.0155, 0.0122), (0.0180, 0.0118), (0.0175, 0.0072), (0.0130, 0.0040)], color: palm, steps: 24, segments: 28, out: flat), to: c, skin, edge)
             for (n, (z, base, tip, end, size)) in digits.enumerated() {
                 attach(strand([h(base, 414, z), h(base + 0.8, mix(414, end, 0.45), z * 1.03), h(mix(base, tip, 0.6), mix(414, end, 0.8), z * 0.98), h(tip, end, z * 0.92)],
-                              [(0.0046 * size, 0.0052 * size), (0.0045 * size, 0.0043 * size), (0.0036 * size, 0.0034 * size), (0.0012, 0.0012)], color: Body.skin, steps: 30, segments: 16, out: flat).swinging { _ in Float(n + 1) }, to: c, skin, edge)
+                              [(0.0046 * size, 0.0052 * size), (0.0045 * size, 0.0043 * size), (0.0036 * size, 0.0034 * size), (0.0012, 0.0012)], color: palm, steps: 30, segments: 16, out: flat).swinging { _ in Float(n + 1) }, to: c, skin, edge)
             }
-            attach(strand([h(-1, 448, 9), h(-7, 432, 15), h(-11.5, 417, 18), h(-14.5, 404, 18), h(-15.5, 397, 17.5)], [(0.0080, 0.0070), (0.0072, 0.0066), (0.0056, 0.0054), (0.0046, 0.0044), (0.0014, 0.0014)], color: Body.skin, steps: 22, segments: 18, out: flat).swinging { _ in 5 }, to: c, skin, edge)
+            attach(strand([h(-1, 448, 9), h(-7, 432, 15), h(-11.5, 417, 18), h(-14.5, 404, 18), h(-15.5, 397, 17.5)], [(0.0080, 0.0070), (0.0072, 0.0066), (0.0056, 0.0054), (0.0046, 0.0044), (0.0014, 0.0014)], color: palm, steps: 22, segments: 18, out: flat).swinging { _ in 5 }, to: c, skin, edge)
         }
     }
 
     func buildHead() {
         // Height and half-width, then depth in front and behind: Original's from the photo, the others' from the sheet.
         // Cheeks stay full to just under the eyes, then curve in quickly to a small, soft chin.
-        let rows: [(Float, Float, SIMD2<Float>, SIMD2<Float>)] = [
+        // Men have a broader chin and a squarer jaw.
+        let rows: [(Float, Float, SIMD2<Float>, SIMD2<Float>)] = (man ? [
+            (0.7730, 0.0190, [0.064, -0.028], [0.068, -0.020]), (0.7760, 0.0345, [0.070, -0.010], [0.074, -0.008]), (0.7840, 0.0490, [0.0765, 0.020], [0.081, 0.006]),
+            (0.7940, 0.0610, [0.0825, 0.050], [0.087, 0.022]), (0.8070, 0.0700, [0.087, 0.070], [0.0895, 0.038])] : [
             (0.7750, 0.0060, [0.064, -0.028], [0.068, -0.020]), (0.7775, 0.0205, [0.070, -0.010], [0.074, -0.008]), (0.7840, 0.0372, [0.0765, 0.020], [0.081, 0.006]),
-            (0.7940, 0.0525, [0.0825, 0.050], [0.087, 0.022]), (0.8070, 0.0655, [0.087, 0.070], [0.0895, 0.038]), (0.8220, 0.0745, [0.0895, 0.080], [0.0895, 0.055]),
+            (0.7940, 0.0525, [0.0825, 0.050], [0.087, 0.022]), (0.8070, 0.0655, [0.087, 0.070], [0.0895, 0.038])]) + [
+            (0.8220, 0.0745, [0.0895, 0.080], [0.0895, 0.055]),
             (0.8400, 0.0790, [0.091, 0.088], [0.090, 0.070]), (0.8600, 0.0800, [0.092, 0.095], [0.091, 0.086]), (0.9000, 0.0800, [0.090, 0.098], [0.092, 0.094]),
             (0.9400, 0.0700, [0.076, 0.085], [0.078, 0.083]), (0.9700, 0.0450, [0.048, 0.055], [0.048, 0.055]), (0.9820, 0.0060, [0.008, 0.010], [0.008, 0.010])]
         var m = stack(rows.map { r in let d = style.hair == .original ? r.2 : r.3; return (r.0, r.1, d.x, d.y) }, color: V3(1, 1, 1), steps: 8, segments: 96)

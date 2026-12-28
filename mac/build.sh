@@ -10,8 +10,9 @@ swiftc -O Sources/*.swift App/*.swift -o .build/app & a=$!
 wait $a
 if [ $checks = 1 ]; then
 # Every check for every character, side by side.
-runs=()
-for who in original blazer buns bob ponytail pip mira; do
+runs=(); at_once=$(( $(sysctl -n hw.ncpu) - 1 ))
+for who in original blazer buns bob ponytail pip mira rei sora zephyr kaelen; do
+    while [ "$(jobs -rp | wc -l)" -ge "$at_once" ]; do sleep 0.2; done
     .build/test ".build/moves-$who.png" "$who" > ".build/test-$who.log" 2>&1 & runs+=("$!:$who")
 done
 bad=0
@@ -41,6 +42,7 @@ cat > "$app/Contents/Info.plist" <<'P'
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSAppleEventsUsageDescription</key><string>Your character checks whether the page in front is social media, to nudge you after 20 minutes. The address is not stored or sent.</string>
 </dict></plist>
 P
 codesign --force --sign - "$app"

@@ -68,7 +68,7 @@ final class Floater {
     /// Frames a second she needs now. SceneKit draws at the screen's full speed when asked for 60 on a faster screen,
     /// so ask for an even share of the screen's own rate instead: 48 on a 144 Hz screen, 40 on 120 Hz.
     var rate: Int {
-        if [.idle, .sulk, .sleep, .sit, .chair, .think, .hips, .behind, .own, .habit].contains(mascot.mode) { return 30 }
+        if [.idle, .sulk, .sleep, .sit, .chair, .ledge, .think, .hips, .behind, .own, .habit].contains(mascot.mode) { return 30 }
         let full = panel.screen?.maximumFramesPerSecond ?? 60
         return full > 60 ? full / Int((Double(full) / 50).rounded(.up)) : 60
     }

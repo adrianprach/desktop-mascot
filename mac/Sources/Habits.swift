@@ -6,33 +6,40 @@ enum Habit: String, CaseIterable {
     case sigh, tilt, twirl, fiddle, phone, lean, examine, turn, stare, can, shiver, nails
     case reach, prop, pen, steeple, trace, rest
     case paper, study, clock
-    var label: String {
+    case listen, popcorn
+    /// The ones she does unprompted. The last two go with your music and films.
+    static let little = allCases.filter { $0 != .listen && $0 != .popcorn }
+    /// Twirling hair and checking nails are only offered to the women.
+    func suits(_ who: Gender) -> Bool { who == .female || (self != .twirl && self != .nails) }
+    func label(_ who: Gender) -> String {
         switch self {
         case .sigh: "Sigh"
-        case .tilt: "Tilt Her Head"
-        case .twirl: "Twirl Her Hair"
-        case .fiddle: "Fiddle with Her Bow"
-        case .phone: "Look at Her Phone"
+        case .tilt: "Tilt \(who.Their) Head"
+        case .twirl: "Twirl \(who.Their) Hair"
+        case .fiddle: who == .male ? "Straighten His Collar" : "Fiddle with Her Bow"
+        case .phone: "Look at \(who.Their) Phone"
         case .lean: "Lean In"
         case .examine: "Examine a Marble"
         case .turn: "Turn a Marble Over"
         case .stare: "Zone Out"
         case .can: "Have a Warm Drink"
         case .shiver: "Shiver"
-        case .nails: "Check Her Nails"
+        case .nails: "Check \(who.Their) Nails"
         case .reach: "Stretch on the Chair"
-        case .prop: "Rest Her Chin"
+        case .prop: "Rest \(who.Their) Chin"
         case .pen: "Tap a Pen"
-        case .steeple: "Press Her Fingertips"
+        case .steeple: "Press \(who.Their) Fingertips"
         case .trace: "Trace the Desk"
         case .rest: "Slump on the Desk"
         case .paper: "Read the Newspaper"
         case .study: "Study"
         case .clock: "Show the Clock"
+        case .listen: "Listen to Music"
+        case .popcorn: "Eat Popcorn"
         }
     }
-    var seated: Bool { [.reach, .prop, .pen, .steeple, .trace, .rest, .paper, .study].contains(self) }
-    var desk: Bool { seated && self != .reach && self != .paper }
+    var seated: Bool { [.reach, .prop, .pen, .steeple, .trace, .rest, .paper, .study, .popcorn].contains(self) }
+    var desk: Bool { seated && self != .reach && self != .paper && self != .popcorn }
     var length: Float {
         switch self {
         case .sigh: 4.2
@@ -40,6 +47,8 @@ enum Habit: String, CaseIterable {
         case .reach: 4
         case .paper: 18
         case .study: 24
+        case .listen: 12
+        case .popcorn: 16
         case .phone, .rest, .prop: 11
         case .stare, .can, .pen: 9
         default: 7
@@ -70,6 +79,12 @@ enum Habit: String, CaseIterable {
         "trace": [[1.093, 0.137, 0.392, -0.451, -1.623, -0.177, 0.111, 1.400], [1.091, 0.128, 0.355, -0.390, -1.601, -0.094, 0.187, 1.400]],
         "turn": [[0.332, 0.425, 0.676, -1.402, -1.026, 0.919, 0.080, 2.200], [0.339, 0.402, 0.703, -1.340, -0.787, 0.858, -0.359, 2.200]],
         "twirl": [[0.339, 0.580, 2.450, 0.057, 0.552, 0.360, 0.058, 2.600], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
+        "ear": [[1.061, 0.941, 2.525, -0.375, -0.387, 0.460, 0.613, 0.700], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
+        "tub": [[0.505, 0.826, 0.745, -1.490, -0.423, 0.387, 0.329, 1.100], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
+        "dip": [[0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000], [0.915, 1.136, 1.471, -0.712, 0.272, -0.600, -0.621, 1.800]],
+        "bite": [[0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000], [0.814, 0.828, 2.076, 0.333, 1.281, 0.409, -0.394, 1.800]],
+        "nape": [[1.616, 0.660, 2.511, 0.227, -0.874, 0.078, 0.042, 0.700], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
+        "bridge": [[1.010, 0.434, 2.268, 0.654, 1.559, 0.106, -0.015, 3.400], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
         "wag": [[0.255, 0.471, 2.155, -0.064, -1.069, -0.088, 0.800, 3.600], [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]],
     ]
 
@@ -163,6 +178,22 @@ enum Habit: String, CaseIterable {
         case .clock:
             both("clock"); let tick = powf(max(0, sin(clock * .pi)), 12)
             t.headRoll = 0.10 + tick * 0.03; t.headPitch += 0.04; e.smile = 0.5
+        case .listen:
+            // One hand to the headphones, eyes shut, rocking from side to side.
+            let on = during(0.1, 10.8, 0.6), sway = sin(clock * .pi * 1.5), hold = during(0.3, 4.6, 0.6)
+            if hold > 0.02, let a = Habit.arms["ear"]?[0] {
+                t.armSwing[0] += (a[0] - t.armSwing[0]) * hold; t.armOut[0] += (a[1] - t.armOut[0]) * hold; t.elbow[0] += (a[2] - t.elbow[0]) * hold; t.elbowOut[0] += (a[3] - t.elbowOut[0]) * hold
+                t.palm[0] = a[4] * hold; t.lift[0] = a[5] * hold; t.wrist[0] = a[6] * hold; t.curl[0] = 1 + (a[7] - 1) * hold
+            }
+            t.roll = sway * 0.030 * on; t.headRoll = sway * 0.09 * on; t.headPitch = (0.05 + 0.03 * abs(sway)) * on; t.tilt = sway * 0.02 * on
+            t.knee = SIMD2(max(0, sway), max(0, -sway)) * 0.22 * on; t.thigh = t.knee * -0.5
+            e.lid = on > 0.6 && time < 9 ? 1 : 0; e.smile = 0.6
+        case .popcorn:
+            // The tub in one arm, a handful every few seconds, eyes on the screen.
+            let bite = time.truncatingRemainder(dividingBy: 4), up = smooth(0.9, 1.6, bite) * (1 - smooth(2.1, 2.8, bite))
+            take(0, "tub"); take(1, "dip", "bite", up)
+            t.lean = 0.02; t.headPitch = -0.08 + 0.04 * up; t.headRoll = 0.03 * sin(clock * 0.5); e.gaze = SIMD2(0.25, 0.5)
+            e.mouth = bite > 1.6 && bite < 2.1 ? 0.45 : bite > 2.4 && bite < 3.6 && sin(clock * 13) > 0 ? 0.12 : 0; e.wide = time > 12 && time < 13.2 ? 1 : 0
         }
     }
 }
@@ -172,9 +203,9 @@ final class Props {
     let node = SCNNode()
     /// Height of the desk, in body heights.
     static let top: Float = 0.366
-    private let phone = SCNNode(), can = SCNNode(), marble = SCNNode(), pen = SCNNode(), desk = SCNNode(), book = SCNNode(), paper = SCNNode(), watch = SCNNode()
-    private var here: [Float] = [0, 0, 0, 0, 0, 0, 0, 0]
-    var items: [SCNNode] { [phone, can, marble, pen, desk, book, paper, watch] }
+    private let phone = SCNNode(), can = SCNNode(), marble = SCNNode(), pen = SCNNode(), desk = SCNNode(), book = SCNNode(), paper = SCNNode(), watch = SCNNode(), tub = SCNNode()
+    private var here: [Float] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    var items: [SCNNode] { [phone, can, marble, pen, desk, book, paper, watch, tub] }
     /// What the clock shows: how much of a countdown is left, or the time of day.
     var dial: Float?, now = Date()
     private var drawn = -1
@@ -219,6 +250,14 @@ final class Props {
         for s in [Float(-1), 1] { m.add(ball(V3(s * 0.027, 0.049, 0), V3(0.017, 0.012, 0.014), color: brass)); m.add(ball(V3(s * 0.027, -0.047, 0), V3(0.006, 0.009, 0.006), color: brass)) }
         m.add(ball(V3(0, 0.058, 0), V3(0.005, 0.009, 0.005), color: brass)); add(m, watch)
         face.simdPosition = V3(0, 0, 0.0175); watch.addChildNode(face)
+        // A striped tub of popcorn.
+        m = tin([(-0.048, 0.030, cream), (-0.047, 0.033, cream), (0.040, 0.045, cream), (0.044, 0.047, cream), (0.046, 0.045, cream), (0.036, 0.040, cream * 0.8)])
+        m.colors = m.points.map { p in p.y > 0.041 || Int(((atan2(p.x, p.z) / (2 * .pi) + 1) * 12).rounded(.down)) % 2 == 0 ? rgb(244, 238, 226) : rgb(196, 62, 70) }
+        for i in 0..<22 {
+            let a = Float(i) * 2.4, r = 0.0088 * sqrt(Float(i)) * 0.95
+            m.add(ball(V3(sin(a) * r, 0.053 - r * r * 6 + 0.004 * sin(Float(i) * 5), cos(a) * r), V3(0.0115, 0.0100, 0.0110) * (0.9 + 0.15 * sin(Float(i) * 3)), color: i % 3 == 0 ? rgb(246, 222, 160) : rgb(252, 240, 208)))
+        }
+        add(m, tub)
     }
     /// How wide one leaf of the newspaper is, and how far from the fold she holds it.
     static let leaf: Float = 0.148, grip: Float = 0.136
@@ -226,7 +265,7 @@ final class Props {
         let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = image; m.diffuse.mipFilter = .linear; m.diffuse.maxAnisotropy = 8; return m
     }
     func place(_ habit: Habit?, body b: Body, time: Float, clock: Float, yaw: Float, dt: Float) {
-        let want: [Bool] = [habit == .phone, habit == .can, habit == .turn || habit == .examine, habit == .pen || habit == .study, habit?.desk ?? false, habit == .pen || habit == .study, habit == .paper, habit == .clock]
+        let want: [Bool] = [habit == .phone, habit == .can, habit == .turn || habit == .examine, habit == .pen || habit == .study, habit?.desk ?? false, habit == .pen || habit == .study, habit == .paper, habit == .clock, habit == .popcorn]
         for (i, n) in items.enumerated() {
             here[i] = max(0, min(1, here[i] + (want[i] ? 3 : -5) * dt)); n.isHidden = here[i] <= 0
             let g = here[i] >= 1 ? 1 : 1 + 2.7 * powf(here[i] - 1, 3) + 1.7 * powf(here[i] - 1, 2); n.simdScale = V3(repeating: max(0.01, g) * b.size)
@@ -261,6 +300,7 @@ final class Props {
             let want = dial.map { 10000 + Int(($0 * 240).rounded(.up)) } ?? minute
             if want != drawn { drawn = want; face.geometry!.materials = [Props.print(Press.dial(left: dial, minute: minute))] }
         }
+        if !tub.isHidden { tub.simdOrientation = q; tub.simdPosition = spot(0, V3(-0.012, -0.055, 0)) + q.act(V3(0.044, 0.006, 0.004)) * b.size }
         if !pen.isHidden && habit == .study {
             // Leaning back over her hand, with its point on the page.
             let lean = q.act(simd_normalize(V3(-0.30, 0.85, -0.42))); pen.simdPosition = spot(0, V3(-0.012, -0.088, 0.014)) + lean * 0.014 * b.size; pen.simdOrientation = simd_quatf(from: V3(0, 1, 0), to: lean)

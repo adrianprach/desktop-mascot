@@ -11,16 +11,17 @@ final class Present: ObservableObject {
 struct SettingsView: View {
     @ObservedObject var preferences: Preferences
     @ObservedObject var her: Present
-    var height: CGFloat = 800   // less on a small screen, where the list scrolls
+    var height: CGFloat = 900   // less on a small screen, where the list scrolls
     let wear: (Style) -> Void, customise: () -> Void, welcome: () -> Void
     @State private var picture: NSImage?
+    private var words: Gender { her.style.gender }
 
     var body: some View {
         HStack(spacing: 0) {
             preview
             VStack(alignment: .leading, spacing: 0) {
                 Form {
-                    Section("Her") {
+                    Section(words.Them) {
                         LabeledContent("Character") {
                             HStack {
                                 Picker("Character", selection: Binding(get: { her.style }, set: { wear($0) })) {
@@ -32,11 +33,23 @@ struct SettingsView: View {
                         }
                         Picker("Size", selection: $preferences.height) { ForEach(Preferences.sizes, id: \.height) { Text($0.name).tag($0.height) } }.pickerStyle(.segmented).tint(.wine)
                         Toggle("Speech bubbles", isOn: $preferences.chatty).tint(.wine)
+                        Toggle(isOn: $preferences.climbs) {
+                            Text("Climb on windows")
+                            Text("\(words.They) sits on the top edge of your windows. Uses only where they are, not what’s in them.")
+                        }.tint(.wine)
                     }
                     Section("Your Day") {
                         Toggle(isOn: $preferences.notices) {
                             Text("Notice my day")
-                            Text("She greets you, mentions a low battery and tells you when it’s late. Uses only the time, your battery and how long you’ve been away. Nothing is stored or leaves your Mac.")
+                            Text("\(words.They) greets you, mentions a low battery and tells you when it’s late. Uses only the time, your battery and how long you’ve been away. Nothing is stored or leaves your Mac.")
+                        }.tint(.wine)
+                        Toggle(isOn: $preferences.activities) {
+                            Text("Join in with what I’m doing")
+                            Text("\(words.They) listens to music, watches films and works beside you, and stays out of the way in calls and presentations. Uses only which app is in front, which apps are playing sound, using the microphone or keeping the screen on, and how long you’ve been away. \(words.They) can’t see what’s in them. Nothing is stored or leaves your Mac.")
+                        }.tint(.wine)
+                        Toggle(isOn: $preferences.nudges) {
+                            Text("Nudge me off social media")
+                            Text("\(words.They) sulks after 20 minutes of scrolling. macOS asks you once for each browser. \(words.They) checks the address of the page in front against a short list, then forgets it. Works in Safari, Chrome, Brave, Edge, Arc, Vivaldi and Opera, but not in Firefox or Zen.")
                         }.tint(.wine)
                     }
                     Section("Timers") {
@@ -53,7 +66,7 @@ struct SettingsView: View {
                             Button("Choose…", action: chooseDances)
                         } label: {
                             Text("Dances folder")
-                            Text(preferences.dances == 0 ? "No dances she knows were found." : preferences.dances == 1 ? "1 dance she knows." : "\(preferences.dances) dances she knows.")
+                            Text(preferences.dances == 0 ? "No dances \(words.they) knows were found." : preferences.dances == 1 ? "1 dance \(words.they) knows." : "\(preferences.dances) dances \(words.they) knows.")
                         }
                         Button("Show Welcome Again", action: welcome)
                     }

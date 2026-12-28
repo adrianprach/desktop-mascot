@@ -77,12 +77,12 @@ extension Mascot {
     func notice(_ s: Senses) {
         if s.away > 600 || memory.last.map({ s.now.timeIntervalSince($0) > 600 }) ?? false { memory.gone = true }
         memory.last = s.now; late = s.late
-        guard s.away < 30, free else { return }
+        guard s.away < 30, free, !hushed else { return }
         if let b = s.battery {
             if s.plugged && memory.hungry { memory.hungry = false; if !focusing { say(notes.charged); return } }
             if !s.plugged && b <= 20 && !memory.hungry { memory.hungry = true; say(notes.battery); return }
         }
-        guard !focusing else { memory.gone = false; return }
+        guard !focusing, doing != .watching else { memory.gone = false; return }
         let standing = [.idle, .walk, .sit, .chair, .sleep, .habit].contains(mode)
         if (5..<11).contains(s.hour) && memory.morning != s.day { memory.morning = s.day; memory.gone = false; say(notes.morning); if standing { perform(.wave) }; return }
         if memory.gone { memory.gone = false; say(notes.back); if standing { perform(.wave) }; return }
@@ -109,6 +109,14 @@ extension Look {
             morning: ["Morning! I've been plotting for hours."], night: ["Even masterminds sleep, you know."], back: ["You're back! I touched nothing. Why?"], battery: ["Low battery. I suspect sabotage."], charged: ["Power! More power!"])
         case .mira: Notes(timer: ["I'll time you. Impress me."], ring: ["Time. Did you win?", "Time's up. I was counting."], focus: ["We focus now. First to fidget loses."], rest: ["Break. You kept up. Mostly."], again: ["Rematch. To the desk."],
             morning: ["Good morning. I was up first."], night: ["Sleep. You can try to beat me tomorrow."], back: ["You're back. I kept your place."], battery: ["Low battery. Even you can fix that."], charged: ["See? You can be taught."])
+        case .rei: Notes(timer: ["I'll count. I count anyway."], ring: ["Time. To the second.", "That's it. Done."], focus: ["Focus. My favourite part."], rest: ["Break. Look out of a window."], again: ["Again. You know how."],
+            morning: ["Morning. I never went to bed."], night: ["It's late. Take it from me."], back: ["You were gone a while. I noticed."], battery: ["Battery's low. I did the maths."], charged: ["Good. More hours."])
+        case .sora: Notes(timer: ["I'll keep time. You needn't look."], ring: ["Your time, as requested.", "That would be all."], focus: ["Let us begin. Calmly."], rest: ["A pause. You've earned it."], again: ["Shall we continue?"],
+            morning: ["Good morning. You look well."], night: ["It is rather late. Do rest."], back: ["Welcome back."], battery: ["The battery is low. When convenient."], charged: ["Splendid. All is in order."])
+        case .zephyr: Notes(timer: ["The hourglass turns!"], ring: ["The hour has come!", "Time falls. Rise!"], focus: ["Into the shadows. We focus."], rest: ["Retreat! Seek snacks."], again: ["Once more, into the dark!"],
+            morning: ["The sun. We meet again."], night: ["My hour. Not yours. Sleep."], back: ["The chosen one returns!"], battery: ["Its power fades. The charger!"], charged: ["Unlimited... well. Some power."])
+        case .kaelen: Notes(timer: ["Clock's ticking. Always is."], ring: ["Time's up, kid.", "That's the bell."], focus: ["Eyes down. I'll watch the door."], rest: ["Take five. Stretch those knees."], again: ["Back on the case."],
+            morning: ["Morning. Allegedly."], night: ["Nothing good happens this late. Bed."], back: ["Knew you'd show."], battery: ["Running on fumes. Like me."], charged: ["Good as new. Lucky machine."])
         }
     }
 }

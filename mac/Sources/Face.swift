@@ -20,6 +20,7 @@ enum Face {
         g.translateBy(x: 0.1, y: -0.75)
         func color(_ r: CGFloat, _ gr: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(srgbRed: r / 255, green: gr / 255, blue: b / 255, alpha: a) }
         func tone(_ c: SIMD3<Double>, _ a: CGFloat = 1) -> CGColor { color(c.x, c.y, c.z, a) }
+        let man = style.gender == .male   // lighter lashes, lower and heavier brows, a longer nose and a wider mouth
         let ink = color(38, 28, 28), form = style.eyes.form, (iris, rim) = style.eyeColour.tones, lifted = style.brows.lift
         g.setFillColor(color(236, 220, 208)); g.fill(CGRect(x: -0.1, y: 0.75, width: 0.2, height: 0.2))
         // Shade cast by the fringe.
@@ -38,7 +39,7 @@ enum Face {
             g.drawPath(using: .fillStroke)
         }
         // A faint flush on the cheeks.
-        let flush = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: [color(226, 150, 142, 0.34), color(226, 150, 142, 0)] as CFArray, locations: [0, 1])!
+        let flush = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: [color(226, 150, 142, man ? 0.08 : 0.34), color(226, 150, 142, 0)] as CFArray, locations: [0, 1])!
         for side in [CGFloat(-1), 1] {
             g.saveGState(); g.translateBy(x: side * 0.046, y: 0.8190); g.scaleBy(x: 1, y: 0.58)
             g.drawRadialGradient(flush, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 0.0185, options: [])
@@ -48,16 +49,16 @@ enum Face {
             let cx = side * 0.0425, low: CGFloat = 0.8362
             /// `o` runs outward from the middle of the eye.
             func at(_ o: CGFloat, _ y: CGFloat) -> CGPoint { P(cx + side * o, y) }
-            let top = 0.8600 + form.tall + e.wide * 0.005
+            let top = (man ? 0.8545 : 0.8600) + form.tall + e.wide * 0.005
             let shut = e.happy ? 1 : max(e.lid, form.droop * (1 - min(1, e.wide)))
             // Tired shadow: a soft smudge with a few fine lines in it.
             for i in 0..<9 {
                 let k = CGFloat(i) / 8
-                line(at(-0.011 - 0.003 * k, low + 0.0000), at(0.002, low - 0.0065), at(0.018 + 0.002 * k, low - 0.0005), 0.0012 + 0.0062 * k, color(118, 84, 76, 0.10 * form.tired))
+                line(at(-0.011 - 0.003 * k, low + 0.0000), at(0.002, low - 0.0065), at(0.018 + 0.002 * k, low - 0.0005), 0.0012 + 0.0062 * k, color(118, 84, 76, (man ? 0.05 : 0.10) * form.tired))
             }
             for i in 0..<4 {
                 let d = CGFloat(i) * 0.0016
-                brush(at(-0.013 + d * 1.2, low + 0.0010 - d), at(0.002, low - 0.0056 - d), at(0.020 - d * 1.4, low + 0.0004 - d), 0.0006, color(84, 58, 54, 0.55 * form.tired))
+                brush(at(-0.013 + d * 1.2, low + 0.0010 - d), at(0.002, low - 0.0056 - d), at(0.020 - d * 1.4, low + 0.0004 - d), 0.0006, color(84, 58, 54, (man ? 0.15 : 0.55) * form.tired))
             }
             if style.eyes == .dots && shut < 0.95 {
                 // Plain little ovals with one light in each.
@@ -89,8 +90,8 @@ enum Face {
                 // The lid's shadow follows its curve.
                 line(at(-0.0200, lid - 0.0035), at(0.000, lid + arch - 0.0030), at(0.0260, lid - 0.0095 + slant), 0.0050, color(60, 48, 58, 0.26))
                 g.restoreGState()
-                brush(inner, peak, outer, 0.0064, ink)
-                brush(at(0.004, lid + arch * 0.46), at(0.017, lid + arch * 0.42), at(0.0285, lid - 0.0070 * (1 - shut) + slant * 1.25), 0.0046, ink)
+                brush(inner, peak, outer, man ? 0.0046 : 0.0064, ink)
+                brush(at(0.004, lid + arch * 0.46), at(0.017, lid + arch * 0.42), at(0.0285, lid - 0.0070 * (1 - shut) + slant * 1.25), man ? 0.0018 : 0.0046, ink)
                 brush(at(-0.0215, lid + 0.0012), at(-0.017, lid + 0.0020), at(-0.012, lid + 0.0030), 0.0010, ink)
                 brush(at(0.0245, lid - 0.0030 * (1 - shut) + slant), at(0.0265, lid - 0.0090 * (1 - shut) + slant), at(0.0255, lid - 0.0150 * (1 - shut) + slant * 0.5), 0.0006, color(70, 50, 48))
                 brush(at(0.008, low + 0.0010), at(0.015, low + 0.0014), at(0.021, low + 0.0055), 0.0004, color(80, 60, 58, 0.7))
@@ -101,13 +102,13 @@ enum Face {
                 brush(at(-0.020, 0.8450), at(0, 0.8330), at(0.0255, 0.8440), 0.0034, ink)
             }
             // Level brows, easing down at the outer end.
-            let lift = 0.8895 + e.wide * 0.004
-            brush(at(-0.018, lift + 0.0006 + lifted), at(0.002, lift + 0.0040 + lifted * 0.5), at(0.022, lift - 0.0022), 0.0011, color(74, 62, 58))
+            let lift = (man ? 0.8765 : 0.8895) + e.wide * 0.004
+            brush(at(-0.018, lift + 0.0006 + lifted), at(0.002, lift + 0.0040 + lifted * 0.5), at(0.022, lift + (man ? 0.0002 : -0.0022)), man ? 0.0036 : 0.0011, man ? color(64, 46, 40) : color(74, 62, 58))
         }
-        line(P(-0.0012, 0.8245), P(-0.0040, 0.8205), P(-0.0014, 0.8185), 0.0016, color(196, 150, 138, 0.5))
+        if man { line(P(-0.0010, 0.8330), P(-0.0050, 0.8215), P(-0.0014, 0.8180), 0.0022, color(196, 150, 138, 0.5)) } else { line(P(-0.0012, 0.8245), P(-0.0040, 0.8205), P(-0.0014, 0.8185), 0.0016, color(196, 150, 138, 0.5)) }
         brush(P(-0.0012, 0.8205), P(-0.0026, 0.8180), P(-0.0002, 0.8160), 0.0008, color(84, 58, 54))
         // The mouth sits a little higher and smaller, to suit the short chin.
-        g.saveGState(); g.translateBy(x: 0, y: 0.8005); g.scaleBy(x: 0.90, y: 0.90); g.translateBy(x: 0, y: -0.7950)
+        g.saveGState(); g.translateBy(x: 0, y: man ? 0.7990 : 0.8005); g.scaleBy(x: man ? 1.12 : 0.90, y: man ? 1 : 0.90); g.translateBy(x: 0, y: -0.7950)
         if e.mouth > 0.08 {
             // Past 1 is a yawn: taller rather than wider.
             let h = 0.0035 + e.mouth * 0.010, w: CGFloat = 0.0085 + max(0, e.mouth - 1) * 0.0015

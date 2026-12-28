@@ -7,7 +7,7 @@ extension Choice { var label: String { rawValue.prefix(1).uppercased() + rawValu
 protocol Swatch: Choice { var dot: V3 { get } }
 
 enum HairColour: String, Swatch {
-    case ash, red, lilac, rose, sand, black, brown, honey, pink, blue, mint, silver, apricot, gold
+    case ash, red, lilac, rose, sand, black, brown, honey, pink, blue, mint, silver, apricot, gold, white
     /// Middle, shade and light.
     var tones: (V3, V3, V3) {
         switch self {
@@ -24,6 +24,7 @@ enum HairColour: String, Swatch {
         case .mint: (rgb(122, 166, 156), rgb(82, 118, 114), rgb(178, 214, 204))
         case .apricot: (rgb(204, 128, 92), rgb(148, 82, 62), rgb(240, 180, 142))
         case .gold: (rgb(222, 188, 104), rgb(172, 130, 70), rgb(250, 228, 160))
+        case .white: (rgb(206, 214, 226), rgb(146, 158, 182), rgb(242, 245, 250))
         case .silver: (rgb(190, 190, 198), rgb(136, 136, 150), rgb(228, 228, 234))
         }
     }
@@ -114,8 +115,8 @@ enum LegColour: String, Swatch {
         }
     }
 }
-enum Shoes: String, Choice { case loafers, canvas, boots
-    var label: String { self == .canvas ? "Canvas Shoes" : rawValue.capitalized }
+enum Shoes: String, Choice { case loafers, canvas, boots, laced, strapped
+    var label: String { switch self { case .canvas: "Canvas Shoes"; case .laced: "Laced Boots"; case .strapped: "Strapped Boots"; default: rawValue.capitalized } }
 }
 enum ShoeColour: String, Swatch {
     case espresso, brown, tan, plum, black, navy, red, white
@@ -136,6 +137,16 @@ enum Height: String, Choice { case short, medium, tall
     var scale: Float { switch self { case .short: 0.95; case .medium: 1; case .tall: 1.05 } }
 }
 
+/// The build of the body and face, and the words for it. Both share one skeleton, so every move works for either.
+enum Gender: String, Choice { case female, male
+    var they: String { self == .male ? "he" : "she" }
+    var them: String { self == .male ? "him" : "her" }
+    var their: String { self == .male ? "his" : "her" }
+    var They: String { they.capitalized }
+    var Them: String { them.capitalized }
+    var Their: String { their.capitalized }
+}
+
 /// Everything that makes one mascot look and act the way she does. Any part goes with any other.
 struct Style: Hashable, Codable {
     var hair: Hair, fringe = Fringe.original, tied = Tied.original, tufts = false, hairColour: HairColour
@@ -144,20 +155,21 @@ struct Style: Hashable, Codable {
     var bottom = Bottom.skirt, skirtColour = ClothColour.charcoal, bottomPattern = Pattern.plain, wornHem = false
     var legs: Legwear, legColour: LegColour, bandage = false
     var shoes: Shoes, shoeColour: ShoeColour
-    var headwear = Headwear.none, glasses = false, scarf = false, apron = false, extraColour = ClothColour.wine
-    var height = Height.medium
+    var headwear = Headwear.none, glasses = false, shades = false, gloves = false, scarf = false, apron = false, extraColour = ClothColour.wine
+    var gender = Gender.female, height = Height.medium
     /// Whose words, stance and walk she has.
     var nature: Look
 
     /// The parts that need her built again. A new face, height or nature does not.
     var build: Style { var s = self; s.eyes = .calm; s.eyeColour = .slate; s.brows = .level; s.mouth = .flat; s.height = .medium; s.nature = .original; s.plaster = plaster && legs != .tights; return s }
 
-    static func surprise() -> Style {
+    /// Anything at all, but still a woman or a man as before.
+    static func surprise(_ gender: Gender = .female) -> Style {
         func any<T: Choice>(_: T.Type) -> T { T.allCases.randomElement()! }
-        func who() -> Look { Look.allCases.randomElement()! }
+        func who() -> Look { Look.allCases.filter { $0.gender == gender }.randomElement()! }
         return Style(hair: any(Hair.self), fringe: Bool.random() ? any(Fringe.self) : .original, tied: Bool.random() ? any(Tied.self) : .original, tufts: Bool.random(), hairColour: any(HairColour.self), eyes: any(EyeShape.self), eyeColour: any(EyeColour.self), brows: any(Brows.self), mouth: any(Mouth.self), plaster: .random(in: 0..<5) == 0,
-                     top: any(Top.self), topColour: any(ClothColour.self), topPattern: Int.random(in: 0..<3) == 0 ? any(Pattern.self) : .plain, bottom: any(Bottom.self), skirtColour: any(ClothColour.self), bottomPattern: Int.random(in: 0..<4) == 0 ? any(Pattern.self) : .plain, wornHem: .random(in: 0..<5) == 0, legs: any(Legwear.self), legColour: any(LegColour.self), bandage: .random(in: 0..<5) == 0,
-                     shoes: any(Shoes.self), shoeColour: any(ShoeColour.self), headwear: Bool.random() ? any(Headwear.self) : .none, glasses: .random(in: 0..<4) == 0, scarf: .random(in: 0..<5) == 0, apron: .random(in: 0..<8) == 0, extraColour: any(ClothColour.self), height: any(Height.self), nature: who())
+                     top: any(Top.self), topColour: any(ClothColour.self), topPattern: Int.random(in: 0..<3) == 0 ? any(Pattern.self) : .plain, bottom: gender == .male ? [.trousers, .trousers, .shorts].randomElement()! : any(Bottom.self), skirtColour: any(ClothColour.self), bottomPattern: Int.random(in: 0..<4) == 0 ? any(Pattern.self) : .plain, wornHem: .random(in: 0..<5) == 0, legs: any(Legwear.self), legColour: any(LegColour.self), bandage: .random(in: 0..<5) == 0,
+                     shoes: any(Shoes.self), shoeColour: any(ShoeColour.self), headwear: Bool.random() ? any(Headwear.self) : .none, glasses: .random(in: 0..<4) == 0, shades: .random(in: 0..<4) == 0, gloves: .random(in: 0..<5) == 0, scarf: .random(in: 0..<5) == 0, apron: .random(in: 0..<8) == 0, extraColour: any(ClothColour.self), gender: gender, height: any(Height.self), nature: who())
     }
 }
 
@@ -174,6 +186,11 @@ extension Look {
         case .pip: Style(hair: .curls, fringe: .side, hairColour: .apricot, eyes: .sly, eyeColour: .green, brows: .raised, mouth: .smirk, top: .bomber, topColour: .green, skirtColour: .navy, bottomPattern: .plaid, legs: .short, legColour: .cream, shoes: .canvas, shoeColour: .red, headwear: .clip, extraColour: .red, height: .short, nature: self)
         // The user's own request: blonde and smug. The look is the one they settled on in the customise window.
         case .mira: Style(hair: .mullet, fringe: .side, hairColour: .gold, eyes: .sharp, eyeColour: .violet, brows: .level, mouth: .smirk, top: .vest, topColour: .sky, legs: .tights, legColour: .charcoal, shoes: .boots, shoeColour: .plum, height: .short, nature: self)
+        // Four men after the user's own sheet, on the same skeleton.
+        case .rei: Style(hair: .tousled, fringe: .wispy, hairColour: .black, eyes: .sharp, eyeColour: .stone, brows: .level, mouth: .flat, top: .slipped, bottom: .trousers, skirtColour: .black, legs: .short, legColour: .charcoal, shoes: .laced, shoeColour: .tan, gender: .male, nature: self)
+        case .sora: Style(hair: .shoulderTail, fringe: .curtain, hairColour: .white, eyes: .gentle, eyeColour: .green, brows: .level, mouth: .smile, top: .officer, bottom: .trousers, skirtColour: .grey, legs: .short, legColour: .charcoal, shoes: .loafers, shoeColour: .espresso, glasses: true, gender: .male, nature: self)
+        case .zephyr: Style(hair: .spiky, fringe: .side, hairColour: .silver, eyes: .sharp, eyeColour: .red, brows: .stern, mouth: .smirk, top: .caped, bottom: .trousers, skirtColour: .black, legs: .short, legColour: .charcoal, shoes: .strapped, shoeColour: .black, gloves: true, gender: .male, nature: self)
+        case .kaelen: Style(hair: .swept, fringe: .back, hairColour: .black, eyes: .sly, eyeColour: .amber, brows: .raised, mouth: .smirk, top: .longcoat, bottom: .trousers, skirtColour: .black, legs: .short, legColour: .charcoal, shoes: .strapped, shoeColour: .black, glasses: true, shades: true, gloves: true, gender: .male, nature: self)
         }
     }
 }
@@ -191,8 +208,8 @@ extension Style {
         top = read(.top, top); topColour = read(.topColour, topColour); topPattern = read(.topPattern, topPattern)
         bottom = read(.bottom, bottom); skirtColour = read(.skirtColour, skirtColour); bottomPattern = read(.bottomPattern, bottomPattern); wornHem = read(.wornHem, wornHem)
         legs = read(.legs, legs); legColour = read(.legColour, legColour); bandage = read(.bandage, bandage); shoes = read(.shoes, shoes); shoeColour = read(.shoeColour, shoeColour)
-        headwear = read(.headwear, headwear); glasses = read(.glasses, glasses); scarf = read(.scarf, scarf); apron = read(.apron, apron); extraColour = read(.extraColour, extraColour)
-        height = read(.height, height); nature = read(.nature, nature)
+        headwear = read(.headwear, headwear); glasses = read(.glasses, glasses); shades = read(.shades, shades); gloves = read(.gloves, gloves); scarf = read(.scarf, scarf); apron = read(.apron, apron); extraColour = read(.extraColour, extraColour)
+        gender = read(.gender, gender); height = read(.height, height); nature = read(.nature, nature)
     }
 }
 
@@ -241,7 +258,7 @@ final class Closet {
         }
         set { store.set(try? JSONEncoder().encode(newValue), forKey: "style") }
     }
-    /// Saves under a name, replacing the user's own preset of that name. The five keep theirs.
+    /// Saves under a name, replacing the user's own preset of that name. The starting ones keep theirs.
     @discardableResult func save(_ name: String, _ style: Style) -> Bool {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !Closet.starters.contains(where: { same($0.name, name) }) else { return false }

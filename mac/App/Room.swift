@@ -51,6 +51,10 @@ extension Look {
         case .ponytail: return (c(0xc9bfd6), c(0x5d6244))
         case .pip: return (c(0xe6cf94), c(0x2f6148))
         case .mira: return (c(0xa9c6d6), c(0x6a4c8c))
+        case .rei: return (c(0xd9c2b4), c(0x44596e))
+        case .sora: return (c(0xa9c6d6), c(0x6a4c8c))
+        case .zephyr: return (c(0xb9d0cf), c(0x8a4a58))
+        case .kaelen: return (c(0xe6cf94), c(0x2f6148))
         }
     }
 }

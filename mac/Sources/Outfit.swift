@@ -310,7 +310,7 @@ extension Body {
             if style.top == .cardigan { mend(0.60, 0.0365, s < 0 ? rgb(172, 146, 128) : rgb(158, 148, 138)) }
         case .scarf:
             if s > 0 { mend(0.42, 0.0335, rgb(146, 130, 122)) }
-        case .jersey, .duffle, .trench, .pinafore:
+        case .jersey, .duffle, .trench, .pinafore, .slipped, .officer, .caped, .longcoat:
             // A plain turned cuff.
             attach(stack([(0.455, 0.0195, 0.022, 0.022), (0.457, 0.0252, 0.0282, 0.0282), (0.492, 0.0262, 0.0292, 0.0292), (0.494, 0.021, 0.023, 0.023)], x: wrist.x, z: wrist.z, color: style.top == .pinafore ? tint.top * 0.94 : tint.cuff), to: lower, plain, line)
         default: break

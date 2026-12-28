@@ -5,6 +5,7 @@ final class App: NSObject, NSApplicationDelegate {
     private var floater: Floater!
     private var status: NSStatusItem!
     private var timer: Timer?
+    private let lookout = Lookout(), sites = SiteReader(), spotter = Spotter()
     private var last = CACurrentMediaTime()
     private let store = UserDefaults.standard
     private lazy var closet = Closet(store)
@@ -16,7 +17,7 @@ final class App: NSObject, NSApplicationDelegate {
         floater = Floater(height: preferences.height, style: closet.worn)
         preferences.changed = { [unowned self] in follow() }; follow()
         floater.mascot.borrow = { short in Dance.here.filter { !(short && $0.long) }.randomElement()?.load() }
-        floater.mascot.onRing = { [unowned self] in floater.ring(); if preferences.chime { NSSound(named: "Glass")?.play() } }
+        floater.mascot.onRing = { [unowned self] in floater.ring(); if preferences.chime && !floater.mascot.hushed { NSSound(named: "Glass")?.play() } }
         floater.view.makeMenu = { [unowned self] in menu() }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let icon = Bundle.main.image(forResource: "MenuIcon") ?? NSImage(systemSymbolName: "figure.wave", accessibilityDescription: nil)
@@ -41,7 +42,9 @@ final class App: NSObject, NSApplicationDelegate {
     private func follow() {
         let m = floater.mascot
         if m.height != preferences.height { floater.resize(preferences.height) }
-        m.chatty = preferences.chatty; m.senses = preferences.notices ? Senses.read : nil
+        m.chatty = preferences.chatty; m.senses = preferences.notices ? Senses.read : nil; m.sight = preferences.activities ? lookout.glance : nil
+        if preferences.nudges != (m.feed != nil) { sites.reset(); m.feed = preferences.nudges ? sites.glance : nil }
+        if preferences.climbs != (m.panes != nil) { m.panes = preferences.climbs ? spotter.glance : nil }
         m.focusLength = Double(preferences.focus) * 60; m.restLength = Double(preferences.rest) * 60
     }
     /// Move her once for each frame drawn, and change pace with what she is doing.
@@ -61,23 +64,28 @@ final class App: NSObject, NSApplicationDelegate {
         func item(_ title: String, _ action: Selector, tag: Int = 0, on: Bool = false) {
             let i = m.addItem(withTitle: title, action: action, keyEquivalent: ""); i.target = self; i.tag = tag; i.state = on ? .on : .off
         }
-        item("Call Her Over", #selector(callOver))
+        let words = floater.stage.style.gender
+        item("Call \(words.Them) Over", #selector(callOver))
         let cast = NSMenu(), who = m.addItem(withTitle: "Character", action: nil, keyEquivalent: "")
         for (i, p) in closet.all.enumerated() {
-            if i == Closet.starters.count { cast.addItem(.separator()) }
+            if i == 0 { cast.addItem(.sectionHeader(title: "Female")) }
+            if i == Look.allCases.firstIndex(where: { $0.gender == .male }) { cast.addItem(.sectionHeader(title: "Male")) }
+            if i == Look.allCases.count { cast.addItem(.sectionHeader(title: "Outfits")) }
+            if i == Closet.starters.count { cast.addItem(.sectionHeader(title: "Your Presets")) }
             let entry = cast.addItem(withTitle: p.name, action: #selector(pickCharacter), keyEquivalent: ""); entry.target = self; entry.tag = i
             entry.state = p.style == floater.stage.style ? .on : .off
         }
         who.submenu = cast
         item("Customise…", #selector(customise)); item("Settings…", #selector(showSettings))
         if floater.mascot.mode == .routine { item("Stop Dancing", #selector(stopDance)) }
-        let moves = NSMenu(), ask = m.addItem(withTitle: "Ask Her To", action: nil, keyEquivalent: "")
+        let moves = NSMenu(), ask = m.addItem(withTitle: "Ask \(words.Them) To", action: nil, keyEquivalent: "")
         for (i, move) in App.moves.enumerated() {
             let title = floater.mascot.seated && move.1 == (floater.mascot.onChair ? .chair : .sit) ? "Stand Up" : move.0
             let entry = moves.addItem(withTitle: title, action: #selector(askHer), keyEquivalent: ""); entry.target = self; entry.tag = i
         }
+        if preferences.climbs { let up = moves.addItem(withTitle: floater.mascot.aloft ? "Come Down" : "Climb a Window", action: #selector(climb), keyEquivalent: ""); up.target = self }
         let small = NSMenu(), more = moves.addItem(withTitle: "Little Habits", action: nil, keyEquivalent: ""); more.submenu = small
-        for (i, h) in Habit.allCases.enumerated() { let entry = small.addItem(withTitle: h.label, action: #selector(askHabit), keyEquivalent: ""); entry.target = self; entry.tag = i }
+        for (i, h) in Habit.allCases.enumerated() where h.suits(words) { let entry = small.addItem(withTitle: h.label(words), action: #selector(askHabit), keyEquivalent: ""); entry.target = self; entry.tag = i }
         let dances = Dance.here
         if !dances.isEmpty { moves.addItem(.separator()) }
         for (i, d) in dances.enumerated() {
@@ -95,6 +103,9 @@ final class App: NSObject, NSApplicationDelegate {
         choice("Other…", #selector(otherTimer)); clock.addItem(.separator())
         choice("Focus Sessions (\(preferences.focus) Minutes, Then a \(preferences.rest) Minute Break)", #selector(focus))
         item("Notice My Day", #selector(toggleNotices), on: preferences.notices)
+        item("Join In with What I'm Doing", #selector(toggleActivities), on: preferences.activities)
+        item("Nudge Me Off Social Media", #selector(toggleNudges), on: preferences.nudges)
+        item("Climb on Windows", #selector(toggleClimbs), on: preferences.climbs)
         item("Speech Bubbles", #selector(toggleChat), on: preferences.chatty)
         m.addItem(.separator())
         for (i, s) in Preferences.sizes.enumerated() { item(s.name, #selector(setSize), tag: i, on: preferences.height == s.height) }
@@ -132,7 +143,7 @@ final class App: NSObject, NSApplicationDelegate {
         preferences.refresh()
         if settings == nil {
             let p = Present(floater.stage.style, closet.all); present = p
-            let tall = min(800, (NSScreen.main?.visibleFrame.height ?? 800) - 20)
+            let tall = min(900, (NSScreen.main?.visibleFrame.height ?? 900) - 20)
             settings = bare("Settings", NSSize(width: 780, height: tall), SettingsView(preferences: preferences, her: p, height: tall, wear: { [unowned self] in change(to: $0) }, customise: { [unowned self] in customise() }, welcome: { [unowned self] in welcome() }))
         }
         NSApp.activate(); settings!.makeKeyAndOrderFront(nil)
@@ -190,6 +201,10 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
     @objc private func toggleNotices() { preferences.notices.toggle() }
+    @objc private func toggleActivities() { preferences.activities.toggle() }
+    @objc private func toggleNudges() { preferences.nudges.toggle() }
+    @objc private func toggleClimbs() { preferences.climbs.toggle() }
+    @objc private func climb() { floater.mascot.askUp() }
     @objc private func toggleChat() { preferences.chatty.toggle() }
     @objc private func setSize(_ i: NSMenuItem) { preferences.height = Preferences.sizes[i.tag].height }
 }

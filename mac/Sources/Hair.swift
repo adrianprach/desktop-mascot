@@ -38,7 +38,7 @@ extension Body {
         /// Where the hair starts, from the forehead (turn 0) over the ear down to the nape.
         func hairline(_ p: V3) -> Float {
             let turn = abs(atan2(p.x, p.z))
-            return 0.925 - 0.058 * smooth(0.95, 1.35, turn) - 0.056 * smooth(1.97, 2.08, turn) - 0.030 * smooth(2.10, 2.75, turn)
+            return 0.925 - 0.058 * smooth(0.95, 1.35, turn) - 0.056 * smooth(1.97, 2.08, turn) - (style.hair.cropped ? 0.016 : 0.030) * smooth(2.10, 2.75, turn)
         }
         func open(_ p: V3) -> Bool { neat ? p.y < hairline(p) : p.y < 0.79 || (p.z > 0.058 && p.y < 0.925) || (p.z > -0.034 && p.y < (p.z > 0.006 ? 0.872 : 0.858)) }
         let all = cap.tris
@@ -49,11 +49,11 @@ extension Body {
             if !gone { cap.tris += corners }
         }
         if neat { for i in cap.points.indices where open(cap.points[i]) { cap.points[i].y = hairline(cap.points[i]) } }   // a clean edge
-        if tied {
+        if tied || style.hair.cropped {
             for i in cap.points.indices {
                 let p = cap.points[i]
                 // Combed up from the nape, so the back of the head tucks in, with the underside in shade.
-                if p.z < 0 { cap.points[i].z = p.z * (1 - (style.hair == .original ? 0.40 : 0.66) * smooth(0.872, 0.785, p.y)) }
+                if p.z < 0 { cap.points[i].z = p.z * (1 - (style.hair == .original ? 0.40 : style.hair.cropped && !tied ? 0.46 : 0.66) * smooth(0.872, 0.785, p.y)) }
                 cap.colors[i] += (tint.hairDark - cap.colors[i]) * 0.42 * smooth(0.870, 0.852, p.y)
             }
         }
@@ -76,7 +76,7 @@ extension Body {
     func lock(_ path: [V3], _ sizes: [(Float, Float)], dark: Float = 0, blunt: Bool = false) {
         // Loose ends on top go under a hat.
         if style.headwear.covers && path.last!.y > 0.955 { return }
-        let base = tint.hair + (tint.hairDark - tint.hair) * dark
+        let base = streak ? rgb(196, 196, 204) : tint.hair + (tint.hairDark - tint.hair) * dark
         // Longer hair falls closer to the body.
         var path = path.map { V3($0.x * (1 - 0.17 * smooth(0.96, 0.87, $0.y)), $0.y, $0.z) }, sizes = sizes
         if texture.0 > 0 {

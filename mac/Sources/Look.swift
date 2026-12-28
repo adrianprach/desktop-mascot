@@ -1,8 +1,9 @@
 import Foundation
 
-/// The five characters from art/character-sheet.webp, and Pip, who was designed here. They share one skeleton, so every move works for all of them. A `Style` mixes their hair, clothes and nature.
+/// The five characters from art/character-sheet.webp, Pip, who was designed here, and four men after a sheet of the user's own. They share one skeleton, so every move works for all of them. A `Style` mixes their hair, clothes and nature.
 enum Look: String, Choice {
     case original, blazer, buns, bob, ponytail, pip, mira
+    case rei, sora, zephyr, kaelen
 
     var label: String {
         switch self {
@@ -13,12 +14,18 @@ enum Look: String, Choice {
         case .ponytail: "Tess"
         case .pip: "Pip"
         case .mira: "Mira"
+        case .rei: "Rei"
+        case .sora: "Sora"
+        case .zephyr: "Zephyr"
+        case .kaelen: "Kaelen"
         }
     }
+    var gender: Gender { [.rei, .sora, .zephyr, .kaelen].contains(self) ? .male : .female }
 
     /// Her character in a word.
     var temper: String {
-        switch self { case .original: "Drowsy"; case .blazer: "Cool"; case .buns: "Cosy"; case .bob: "Lively"; case .ponytail: "Strict"; case .pip: "Cheeky"; case .mira: "Smug" }
+        switch self { case .original: "Drowsy"; case .blazer: "Cool"; case .buns: "Cosy"; case .bob: "Lively"; case .ponytail: "Strict"; case .pip: "Cheeky"; case .mira: "Smug"
+        case .rei: "Quiet"; case .sora: "Unbothered"; case .zephyr: "Dramatic"; case .kaelen: "Cynical" }
     }
 
     // MARK: Lines
@@ -52,13 +59,33 @@ enum Look: String, Choice {
         case .pip: Lines(
             hello: ["Ta-da! Missed me?", "Aha. Just who I needed."], idle: ["I have a plan. It's mostly snacks.", "Guess what I hid. Go on.", "You look like someone who needs a break.", "I'm not up to anything. Why?"],
             pat: ["Yes, yes. Well earned.", "Mind the clips!"], poke: ["Ooh, brave.", "I'm writing that down."], held: ["My carriage has arrived!", "Onward! To the snacks!"],
-            landed: ["And she sticks the landing.", "All part of the plan."], woken: ["I was scheming. Eyes closed.", "Who told you I was asleep?"], sulk: ["Fine. No secret for you."],
+            landed: ["A perfect landing. Naturally.", "All part of the plan."], woken: ["I was scheming. Eyes closed.", "Who told you I was asleep?"], sulk: ["Fine. No secret for you."],
             sit: ["Secret meeting. Floor level.", "Come closer. I have an idea."], chair: ["My throne. Obviously.", "The meeting may begin."], yawned: ["Plotting is tiring.", "That was a decoy yawn."], danced: ["Applause goes here.", "Rehearsed it for minutes."])
         case .mira: Lines(
             hello: ["There you are. I was winning without you.", "Good. My audience is here."], idle: ["I'd help, but then you'd learn nothing.", "That's one way to do it.", "I already know how this ends.", "Not bad. I said not bad."],
             pat: ["Acceptable. Continue.", "Mind the hair. It took effort."], poke: ["One point to you. One.", "Bold. Wrong, but bold."], held: ["Careful. Priceless cargo.", "Finally, a proper view."],
             landed: ["Graceful. You may say it.", "The floor lost."], woken: ["I was letting you catch up.", "Hm? Did I win?"], sulk: ["You've lost speaking privileges."],
             sit: ["I'll judge from down here.", "Even I take breaks."], chair: ["The best seat. Naturally.", "This will do."], yawned: ["Winning is exhausting.", "Perfect form, even then."], danced: ["You're welcome.", "Try to keep up next time."])
+        case .rei: Lines(
+            hello: ["Oh. Hey.", "You're here. Okay."], idle: ["I finished that in my head already.", "Mm. Don't mind me.", "You missed a comma. Somewhere.", "The coat's fine. It lives like this."],
+            pat: ["...You're messing up the mess.", "Mm. Okay."], poke: ["I'm awake. Technically.", "Yes?"], held: ["This is new.", "I weigh less than I look."],
+            landed: ["Calculated.", "The coat broke my fall."], woken: ["I was solving something.", "Did I miss anything? No?"], sulk: ["I'll be over here. Thinking."],
+            sit: ["Floor's good for thinking.", "Five minutes. Maybe ten."], chair: ["A chair. Efficient.", "Good. Now I can think."], yawned: ["Late night. Good book.", "Sleep is a rumour."], danced: ["That was statistics.", "Please forget that."])
+        case .sora: Lines(
+            hello: ["Ah. Right on time.", "Good to see you. Shall we?"], idle: ["No rush. It will get done.", "Tea would be nice about now.", "Everything's in order.", "You worry more than the work does."],
+            pat: ["How kind. Mind the ribbon.", "You may."], poke: ["Did you need something?", "Precise. Well aimed."], held: ["Lovely view, thank you.", "Do take your time."],
+            landed: ["Not a button out of place.", "Quite all right."], woken: ["Good morning. Or evening.", "I was resting my glasses."], sulk: ["I'll wait until you're finished."],
+            sit: ["The floor has its charms.", "Join me, if you like."], chair: ["Much obliged.", "Now this is civilised."], yawned: ["Pardon me.", "How unlike me."], danced: ["One keeps in practice.", "Thank you, thank you."])
+        case .zephyr: Lines(
+            hello: ["At last. The shadows whispered of you.", "You summoned me. Wisely."], idle: ["The cape stays on.", "Darkness gathers. Or it's lunchtime.", "I sense a great task. Yours.", "Even the night saves its files."],
+            pat: ["You dare... continue.", "None may touch the hair. Except you."], poke: ["Who strikes at me?!", "A worthy attack."], held: ["I ascend!", "Behold! Flight!"],
+            landed: ["The ground trembles.", "I meant to descend."], woken: ["I dreamt of thrones.", "Who disturbs the darkness?"], sulk: ["I turn my cape on you."],
+            sit: ["I rest. The realm may wait.", "A humble throne. It will do."], chair: ["At last, my throne.", "Kneel. Or don't. It's fine."], yawned: ["Even shadows tire.", "A yawn from the abyss."], danced: ["The prophecy is complete.", "Tell the bards."])
+        case .kaelen: Lines(
+            hello: ["Back again. Figures.", "You. Good. I guess."], idle: ["Deadlines. They always find you.", "I've seen worse code. Not often.", "Coffee's cold. So's the world.", "Trust no one. Back up your files."],
+            pat: ["...Tell anyone and I deny it.", "Watch the shades."], poke: ["Careful, kid.", "I've been poked by worse."], held: ["I'm too old for this.", "Easy. The coat's vintage."],
+            landed: ["Had worse landings.", "My knees heard that."], woken: ["I was watching. Eyes closed.", "One eye was open. Probably."], sulk: ["Not my case."],
+            sit: ["My knees thank you.", "Long day. They all are."], chair: ["About time.", "Best thing that's happened all day."], yawned: ["Been up since Tuesday.", "Coffee stopped working."], danced: ["That never happened.", "Cost me my good knee."])
         case .ponytail: Lines(
             hello: ["You're late.", "Hmph. Finally."], idle: ["Sit up straight.", "Focus. I'm watching.", "That tab isn't work.", "...You're doing fine. Don't make it weird."],
             pat: ["H-hey. My hair.", "...Tch. Fine."], poke: ["Excuse me?", "Do that again. I dare you."], held: ["Put me DOWN.", "This is undignified."],

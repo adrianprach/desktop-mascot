@@ -5,6 +5,7 @@ import SceneKit
 enum Top: String, Choice {
     case sailor = "original", blazer, cardigan = "buns", scarf = "bob", vest = "ponytail"
     case tee, jersey, shirt, sweater, hoodie, bomber, track, duffle, trench, pinafore
+    case slipped, officer, caped, longcoat
     var label: String {
         switch self {
         case .sailor: "Sailor, Ribbon"
@@ -22,17 +23,24 @@ enum Top: String, Choice {
         case .duffle: "Duffle Coat"
         case .trench: "Trench Coat"
         case .pinafore: "Pinafore Dress"
+        case .slipped: "Blazer and Slipping Coat"
+        case .officer: "Officer Coat"
+        case .caped: "Uniform and Cape"
+        case .longcoat: "Long Open Coat"
         }
     }
     /// Hangs over the skirt instead of ending at the waist.
     var longTop: Bool { self != .sailor && self != .scarf }
-    var coat: Bool { self == .duffle || self == .trench || self == .pinafore }
+    var coat: Bool { self == .duffle || self == .trench || self == .pinafore || open }
+    /// Coats that open below the waist (see `Coats.swift`), and how long those are.
+    var open: Bool { length != nil }
+    var length: Float? { switch self { case .slipped: 0.80; case .officer: 0.56; case .caped: 0.60; case .longcoat: 0.95; default: nil } }
     var shortSleeves: Bool { self == .tee || self == .shirt }
     var puff: Float {
         switch self {
         case .cardigan, .hoodie: 1.10
         case .bomber, .sweater, .duffle: 1.16
-        case .vest, .track, .trench, .pinafore: 1.06
+        case .vest, .track, .trench, .pinafore, .slipped, .officer, .caped, .longcoat: 1.06
         default: 1
         }
     }
@@ -52,6 +60,10 @@ enum Top: String, Choice {
         case .track: rgb(54, 68, 112)
         case .duffle: rgb(158, 114, 74)
         case .trench: rgb(186, 160, 122)
+        case .slipped: rgb(66, 59, 55)
+        case .officer: rgb(44, 54, 78)
+        case .caped: rgb(42, 40, 46)
+        case .longcoat: rgb(70, 67, 58)
         }
     }
     var cuff: V3 {
@@ -65,6 +77,16 @@ enum Top: String, Choice {
         }
     }
     /// Half-width, front and back depth at each height. Below the waist, heights are drawn closer together (see `Body.hem`).
+    var rows: [(Float, Float, Float, Float)] {
+        guard self == .officer else { return shape }
+        // Close rows for the pale band round the hem (see `openCoat`).
+        let a = shape[1], b = shape[2]
+        let hem: [(Float, Float, Float, Float)] = ([0.2165, 0.2175, 0.2265, 0.2275] as [Float]).map { y in
+            let t: Float = (y - a.0) / (b.0 - a.0)
+            return (y, mix(a.1, b.1, t), mix(a.2, b.2, t), mix(a.3, b.3, t))
+        }
+        return [shape[0], a] + hem + Array(shape.dropFirst(2))
+    }
     var shape: [(Float, Float, Float, Float)] {
         let shoulders: [(Float, Float, Float, Float)] = [(0.70, 0.088, 0.057, 0.076), (0.722, 0.063, 0.043, 0.062), (0.735, 0.032, 0.032, 0.042)]
         let chest: [(Float, Float, Float, Float)] = [(0.53, 0.111, 0.104, 0.102), (0.59, 0.101, 0.096, 0.094), (0.63, 0.099, 0.084, 0.092), (0.67, 0.096, 0.071, 0.086)] + shoulders
@@ -84,7 +106,7 @@ enum Top: String, Choice {
         case .hoodie: return gathered(0.370, 0.140)
         case .bomber: return gathered(0.400, 0.142)
         case .track: return gathered(0.392, 0.136)
-        case .duffle, .trench: return [(0.196, 0.148, 0.136, 0.136), (0.201, 0.152, 0.140, 0.140), (0.33, 0.143, 0.132, 0.132), (0.42, 0.133, 0.123, 0.123), (0.48, 0.121, 0.113, 0.112)] + chest
+        case .duffle, .trench, .slipped, .officer, .caped, .longcoat: return [(0.196, 0.148, 0.136, 0.136), (0.201, 0.152, 0.140, 0.140), (0.33, 0.143, 0.132, 0.132), (0.42, 0.133, 0.123, 0.123), (0.48, 0.121, 0.113, 0.112)] + chest
         }
     }
 }
@@ -186,6 +208,7 @@ extension Body {
             patch([(-13, 552), (-13, 510)], [(13, 552), (13, 510)], 0.0080, rgb(92, 66, 48), border: 1.0); patch([(-7, 544), (-7, 518)], [(7, 544), (7, 518)], 0.0104, cloth * 0.84, border: 0)
             coatPockets(dark)
             patch([(-90, 690), (-60, 640), (0, 626)], [(90, 690), (60, 640), (0, 626)], 0.0024, cloth * 0.97, front: false, border: 1.0); ink([(0, 480), (0, 206)], 0.0011, dark, front: false)
+        case .slipped, .officer, .caped, .longcoat: dressCoat()
         case .pinafore:
             // A bodice in the skirt's own cloth over a shirt.
             shell(tint.skirt)
@@ -255,7 +278,8 @@ extension Body {
                 attach(shaded(dyed(stack([(0.052, 0.0270, 0.0300, 0.0300), (0.055, 0.0320, 0.0360, 0.0360), (0.075, 0.0330, 0.0365, 0.0370), (0.14, 0.0325, 0.0355, 0.0375), (0.200, 0.0335, 0.0370, 0.0375), (0.235, 0.0340, 0.0375, 0.0380), (0.256, 0.024, 0.026, 0.026), (0.266, 0.010, 0.011, 0.011)], x: x, z: -0.006, color: cloth, steps: 7, segments: 56), x, 0.04), shade), to: shin[i], plain, line)
                 for (y, d) in [(Float(0.094), Float(1)), (0.080, -1), (0.232, 1)] { crease([V3(x - 0.018, y + 0.004 * d, 0.0255), V3(x - 0.002, y - 0.002, 0.0318), V3(x + 0.015, y + 0.003 * d, 0.0270)], 0.0011, dark, to: shin[i]) { _ in V3(0, 0, 1) } }
             }
-            crease([V3(x + s * 0.0405, 0.400, 0.010), V3(x + s * 0.0445, 0.340, 0.004), V3(x + s * 0.0435, long ? 0.250 : 0.275, 0)], 0.0011, dark, to: thigh[i]) { _ in V3(s, 0, 0) }
+            bootShaft(s, x, shin[i], 1)
+            if !man { crease([V3(x + s * 0.0405, 0.400, 0.010), V3(x + s * 0.0445, 0.340, 0.004), V3(x + s * 0.0435, long ? 0.250 : 0.275, 0)], 0.0011, dark, to: thigh[i]) { _ in V3(s, 0, 0) } }   // it would stand off a man's leaner legs
         }
     }
 
@@ -286,6 +310,7 @@ extension Body {
             loose = nil
         }
         if style.glasses {
+            if style.shades { lenses() }
             let frame = rgb(46, 40, 44)
             func seat(_ x: Float, _ y: Float) -> V3 { V3(x, y, 0.1000 - (abs(x) - 0.018) * 0.52) }
             for s in [Float(-1), 1] {
@@ -295,6 +320,21 @@ extension Body {
             attach(strand([seat(-0.018, 0.852), V3(0, 0.8555, 0.1035), seat(0.018, 0.852)], [(0.0013, 0.0013), (0.0013, 0.0013)], color: frame, steps: 12, segments: 8) { _ in V3(0, 1, 0) }, to: head, plain, nil)
         }
         buildHeadwear(color, dark)
+    }
+    /// Over her hair from ear to ear, or behind her neck when a hat is in the way.
+    func buildPhones() {
+        let c = Body.skull, over = [.none, .clip, .bow, .headband].contains(style.headwear), shell = rgb(236, 230, 220), band = rgb(70, 66, 78), pad = rgb(58, 54, 64), y: Float = 0.868, x: Float = 0.119
+        func add(_ m: Mesh) {
+            for mat in [Body.toon(""), Body.outline("", width: 0.0022)] { let g = m.geometry(origin: V3(0, 0.755, 0) * slim, outline: mat.cullMode == .front); g.materials = [mat]; phones.addChildNode(SCNNode(geometry: g)) }
+        }
+        let path: [V3] = (0...18).map { let a = mix(-.pi / 2, .pi / 2, Float($0) / 18); return over ? V3(sin(a) * x, y + cos(a) * (c.y + skullHeight + 0.012 - y), c.z) : V3(sin(a) * x, y - cos(a) * 0.075, c.z - cos(a) * (skullBack + 0.030)) }
+        add(strand(path, [(0.0110, 0.0046), (0.0140, 0.0056), (0.0110, 0.0046)], color: band, steps: 60, segments: 16) { over ? $0 - V3(0, y, c.z) : $0 - V3(0, $0.y, c.z) })
+        for s in [Float(-1), 1] {
+            func disc(_ rows: [(Float, Float, V3)]) -> Mesh { skinRings(rows.map { d, r, color in Ring(c: V3(s * (x + d), y, c.z), side: V3(0, 0, 1), out: V3(0, 1, 0), w: r * 0.92, front: r, back: r, color: color) }, segments: 36) }
+            add(disc([(-0.020, 0.026, pad), (-0.018, 0.033, pad), (-0.006, 0.035, pad), (-0.004, 0.032, pad)]))
+            add(disc([(-0.005, 0.030, shell), (-0.003, 0.034, shell), (0.008, 0.033, shell), (0.014, 0.027, shell), (0.016, 0.019, tint.extra), (0.018, 0.017, tint.extra), (0.019, 0.010, tint.extra)]))
+        }
+        phones.isHidden = true; head.addChildNode(phones)
     }
     private func buildHeadwear(_ color: V3, _ dark: V3) {
         let c = Body.skull
