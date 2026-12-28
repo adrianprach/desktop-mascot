@@ -4,7 +4,7 @@
 
 A little 3D anime companion who lives on your Mac desktop. Pick a woman, a man or a mossy bear: they walk along the bottom of the screen, sit down, dance, doze off, and react when you pat them or pick them up.
 
-![openwaifu demo: Noa walks in, you choose who comes from the welcome window, they show their moves and little habits, one tries on outfits, then Pip, Mira and the others join in](docs/demo.gif)
+![openwaifu demo: Noa walks in, you choose Bram the bear from the welcome window, they show their moves and little habits, Noa tries on outfits, then Pip, Mira, the four men and Bram each get a moment before everyone gathers](docs/demo.gif)
 
 [Watch it in full quality](docs/demo.mp4)
 
@@ -12,7 +12,7 @@ A little 3D anime companion who lives on your Mac desktop. Pick a woman, a man o
 
 The welcome window lets you choose the first time you open the app, and you can switch whenever you like.
 
-![The welcome window, with the women standing in a row, Noa waving, and a switch to the men](docs/welcome.png)
+![The welcome window three times: the women with Noa waving, the men with Rei waving, and Bram the bear waving](docs/welcome.png)
 
 There are twelve. The women are drowsy **Noa**, cool **Remy**, cosy **Plum**, lively **Juno**, strict **Tess**, cheeky **Pip** and smug **Mira**. The men are quiet **Rei**, unbothered **Sora**, dramatic **Zephyr** and cynical **Kaelen**. The first companion is **Bram**, a gentle bear cub with moss on his head and back. Each has their own lines, way of standing and walk.
 

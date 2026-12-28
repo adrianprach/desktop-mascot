@@ -10,6 +10,16 @@ Add notes for this project below.
 
 ## This project
 
+### Working on another computer
+
+This file is the shared set of instructions; everything an agent needs to know should end up here, because notes kept on one computer do not travel.
+
+- `mac/` is Swift, AppKit, SceneKit and SwiftUI. It builds, runs and passes its checks only on macOS 14 or later. On Windows you can read and edit it, but say plainly that a change there is untested, and leave it on a branch for the Mac to build with `mac/build.sh`.
+- There is no Windows version yet, and how to make one has not been decided. Ask before starting it. The welcome text, lines, moves and rules in `mac/Sources` describe the behaviour to match; window climbing, activities and the social media nudge use macOS calls and would need Windows ones.
+- The Clay game (`src/`, `main.ts`) is TypeScript and separate from `mac/`. `.clay/` is not in git; Clay creates it, so `.clay/AGENTS.md` is missing on a new computer until Clay is installed.
+- Also not in git: `.agents/` (design prototypes, Clay test scripts, comparison pictures), `.venv` (OpenCV for the comparison tools), `demo/clips` (made by `demo/record/record.sh`) and the user's dance files, which must stay out.
+- Commit and push only when the user asks. Pull before starting, since both computers may have worked on the same branch.
+
 `mac/` is the floating desktop version: a Swift app, separate from Clay, with all twelve characters in jointed 3D (right-click or menu bar > Character). The Clay game still uses the flat drawings.
 
 - `mac/update.sh` is for people who cloned the project: it pulls, builds without the checks and reopens the app. Run the full `build.sh` before pushing.
@@ -51,7 +61,7 @@ Chair and poses: `Chair.swift` is a little school chair in the scene, shown only
 
 Screen edges: the window must never straddle two screens, or macOS passes it back and forth and she flickers. `Floater.tick` keeps the panel inside one screen and slides `view` and `overlay` within it. `Body.hipLine` is the slight curve at her hips.
 
-Demo (`demo/`): an fframes video for the README. `demo/record/record.sh` films the app into `demo/clips` (not committed), then `cargo run --release -- render -o ../docs/demo.mp4`. Use only her built-in moves in it, never the borrowed dances.
+Demo (`demo/`): an fframes video for the README. `demo/record/record.sh` films the app into `demo/clips` (not committed), then `cargo run --release -- render -o ../docs/demo.mp4`. Use only built-in moves in it, never the borrowed dances. `record.sh` also makes `docs/welcome.png`. The GIF is 800 wide at 12 frames a second with 128 colours and no dithering (ffmpeg `palettegen` and `paletteuse`); keep it under 10 MB.
 
 Little habits (`Habits.swift`): `Habit` lists them, `shape` sets her pose and face, `Props` draws the phone, can, marble, pen, notebook and desk. Seated ones wait until she is on the chair (`Mascot.next`). Hand positions come from `Habit.arms`, solved so each hand lands on a spot while arms stay out of her body; solve again instead of guessing. The desk's height and distance suit her elbows, so change them together with the solved arms. `Pose.point` keeps the index finger straight.
 

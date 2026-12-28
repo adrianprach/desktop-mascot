@@ -1,13 +1,13 @@
 // Films the real mascot for the demo: every frame comes from the app's own `Floater`, ticked at 60 steps a second.
 // The see-through picture is stored as two halves in one opaque video, her colours above and her outline (matte) below.
-// Usage: record OUT.mp4 walk|chair|dance|kneel|stretch|dress|pip|mira|cast, or the name of a habit   (see record.sh)
+// Usage: record OUT.mp4 walk|chair|dance|kneel|stretch|dress|pip|mira|rei|sora|zephyr|kaelen|bram|cast, or the name of a habit   (see record.sh)
 import AppKit
 import SceneKit
 
 let out = CommandLine.arguments[1], shot = CommandLine.arguments[2]
-let wide = shot == "walk" || shot == "cast"
+let wide = ["walk", "cast", "bram"].contains(shot)
 let habit = Habit(rawValue: shot)
-let W = wide ? 1920 : habit != nil || shot == "pip" || shot == "mira" ? 800 : 560, H = 960
+let W = wide ? 1920 : habit != nil || ["pip", "mira", "rei", "sora", "zephyr", "kaelen"].contains(shot) ? 800 : 560, H = 960
 
 final class Actor {
     let floater: Floater, tall: CGFloat, floor: CGFloat
@@ -66,7 +66,7 @@ case "walk":
     roll(6, [her]) { n in if n % 15 == 0 { print(Double(n) / 30, Int(her.x)) }; if her.m.mode == .idle && !greeted { greeted = true; her.m.perform(.wave) } }
     print("walk ends at", her.x)
 case "chair", "kneel", "dance", "stretch":
-    let look: [String: Look] = ["chair": .buns, "kneel": .bob, "dance": .ponytail, "stretch": .blazer]
+    let look: [String: Look] = ["chair": .bram, "kneel": .bob, "dance": .ponytail, "stretch": .rei]
     let her = Actor(look[shot]!.style, at: 280, tall: 620)
     her.run(0.8)
     her.m.perform(["chair": .chair, "kneel": .sit, "dance": .dance, "stretch": .stretch][shot]!)
@@ -86,14 +86,25 @@ case "pip", "mira":
     let her = Actor(shot == "pip" ? Look.pip.style : ready("Mira"), at: 400, tall: 1300, floor: -440)
     her.run(1)
     roll(4.5, [her]) { n in if n == (shot == "pip" ? 12 : 24) { if shot == "pip" { her.m.perform(.own) } else { her.m.perform(.lean) } } }
+case "rei", "sora", "zephyr", "kaelen":
+    // Four doors side by side, each in his own pose.
+    let him = Actor(ready(shot.capitalized), at: 400, tall: 1050, floor: -250)
+    him.run(1)
+    roll(4, [him]) { n in if n == 6 + ["rei", "sora", "zephyr", "kaelen"].firstIndex(of: shot)! * 5 { him.m.perform(.own) } }
+case "bram":
+    // He waddles in, then opens his arms for a hug.
+    let him = Actor(Look.bram.style, at: 1960, tall: 860)
+    him.run(0.5); him.m.walk(to: 1400 - 29000); him.run(0.5)
+    var hugged = false
+    roll(6.4, [him]) { n in if him.m.mode == .idle && !hugged { hugged = true; print("bram arrives after", Double(n) / 30); him.m.perform(.own) } }
 case "cast":
-    let all = ["Lazy Sunday", "Winter Walk", "Pip", "Mira", "Gym Class", "Library Day", "Little Witch"].enumerated().map { i, name in Actor(name == "Pip" ? Look.pip.style : ready(name), at: 210 + CGFloat(i) * 250, tall: 520) }
+    let all = ["Lazy Sunday", "Rei", "Pip", "Kaelen", "Bram", "Mira", "Zephyr", "Sora"].enumerated().map { i, name in Actor(ready(name), at: 170 + CGFloat(i) * 226, tall: 510) }
     all.forEach { $0.run(0.6) }
-    let moves: [Mode] = [.wave, .dance, .own, .hips, .stretch, .think, .spin]
+    let moves: [Mode] = [.wave, .own, .dance, .hips, .dance, .own, .spin, .wave]
     roll(4.8, all) { n in for (i, a) in all.enumerated() where n == 6 + i * 4 { a.m.perform(moves[i]) } }
 default:
     guard let habit else { fatalError("unknown shot \(shot)") }
-    let looks: [Habit: Style] = [.phone: Look.blazer.style, .can: ready("Winter Walk"), .twirl: Look.ponytail.style, .shiver: Look.bob.style, .pen: ready("Library Day"), .nails: Look.buns.style, .paper: Look.buns.style, .rest: ready("Pyjamas")]
+    let looks: [Habit: Style] = [.phone: Look.blazer.style, .can: Look.sora.style, .twirl: Look.ponytail.style, .shiver: Look.bob.style, .pen: ready("Library Day"), .nails: Look.buns.style, .paper: Look.kaelen.style, .rest: ready("Pyjamas")]
     let her = Actor(looks[habit] ?? start, at: 400, tall: 620)
     if habit == .paper { let m = her.m; her.floater.pointer = { CGPoint(x: m.feet.x + 3000, y: -29500) } }   // nobody near enough to look up at
     her.run(0.8); her.m.perform(habit)

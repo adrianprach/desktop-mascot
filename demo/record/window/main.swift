@@ -1,5 +1,5 @@
 // Pictures the app's own windows for the demo. Usage: window CUSTOMISE.png FOLDER   (see record.sh)
-// The folder gets the welcome window with each character it visits, and the one after "Bring Her Over".
+// The folder gets the welcome window with each character it visits, and the one after "Bring Him Over".
 import SwiftUI
 _ = NSApplication.shared
 let name = "desktop-mascot-demo", d = UserDefaults(suiteName: name)!; d.removePersistentDomain(forName: name)
@@ -22,6 +22,6 @@ try shoot(CommandLine.arguments[1], scale: 2, CustomiseView(fitting: fit))
 var login = false
 let preferences = Preferences(d, login: .init(isOn: { login }, set: { login = $0 }, waiting: { false }))
 let folder = CommandLine.arguments[2], size = NSSize(width: 920, height: 660)
-for who in [Look.original, .bob, .ponytail, .buns] { try shoot("\(folder)/who-\(who.rawValue).png", size, scale: 1.5, WelcomeView(preferences: preferences, who: who, bring: { _ in }, done: {})) }
-try shoot("\(folder)/here.png", size, scale: 1.5, WelcomeView(preferences: preferences, who: .buns, arrived: true, bring: { _ in }, done: {}))
+for who in [Look.original, .bob, .rei, .zephyr, .bram] { try shoot("\(folder)/who-\(who.rawValue).png", size, scale: 1.5, WelcomeView(preferences: preferences, who: who, bring: { _ in }, done: {})) }
+try shoot("\(folder)/here.png", size, scale: 1.5, WelcomeView(preferences: preferences, who: .bram, arrived: true, bring: { _ in }, done: {}))
 d.removePersistentDomain(forName: name); exit(0)

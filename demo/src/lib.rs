@@ -1,5 +1,5 @@
 //! The README demo. She walks across the desktop uncovering the title, you choose who comes, they show what they can do and her little habits,
-//! tries on hair and clothes, introduces Pip and Mira, and brings everyone along. All footage is filmed from the app by `record/record.sh`.
+//! tries on hair and clothes, introduces Pip, Mira, the men and Bram, and brings everyone along. All footage is filmed from the app by `record/record.sh`.
 use fframes::{
     AudioMap, Clip, Color, Duration, FFramesContext, Frame, Scene, Scenes, Shader, ShaderUniforms,
     Svgr, Transform, Video, animation::{Easing, KeyFramesAnimation}, include_media_dir, timeline,
@@ -46,11 +46,13 @@ pub struct DemoVideo {
     habits: Habits,
     dress: Dress,
     meet: Meet,
+    men: Men,
+    bear: Bear,
     cast: Cast,
 }
 impl DemoVideo {
     pub fn new() -> Self {
-        Self { arrive: Arrive::new(), choose: Choose::new(), moves: Moves::new(), habits: Habits::new(), dress: Dress::new(), meet: Meet::new(), cast: Cast::new() }
+        Self { arrive: Arrive::new(), choose: Choose::new(), moves: Moves::new(), habits: Habits::new(), dress: Dress::new(), meet: Meet::new(), men: Men::new(), bear: Bear::new(), cast: Cast::new() }
     }
 }
 impl Default for DemoVideo {
@@ -70,7 +72,7 @@ impl Video for DemoVideo {
         AudioMap::none() // it ends up as a GIF
     }
     fn define_scenes(&self) -> Scenes<'_> {
-        Scenes::from(vec![&self.arrive as &dyn Scene, &self.choose, &self.moves, &self.habits, &self.dress, &self.meet, &self.cast])
+        Scenes::from(vec![&self.arrive as &dyn Scene, &self.choose, &self.moves, &self.habits, &self.dress, &self.meet, &self.men, &self.bear, &self.cast])
     }
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         fframes::svgr!(<svg xmlns="http://www.w3.org/2000/svg" width={WIDTH} height={HEIGHT} viewBox="0 0 1920 1080">
@@ -115,26 +117,28 @@ struct Choose {
     down: KeyFramesAnimation<f32>,
 }
 /// When each picture takes over, and the wall behind it.
-const CHOICES: [(f32, &str, &str); 5] = [
-    (0.0, "who-original.png", "#8fa0b1"), (1.3, "who-bob.png", "#7fa3a1"), (2.2, "who-ponytail.png", "#9a8bb0"),
-    (3.1, "who-buns.png", "#9aa574"), (4.3, "here.png", "#9aa574"),
+const CHOICES: [(f32, &str, &str); 6] = [
+    (0.0, "who-original.png", "#8fa0b1"), (1.3, "who-bob.png", "#7fa3a1"), (2.1, "who-rei.png", "#a88b80"),
+    (2.95, "who-zephyr.png", "#8d8794"), (3.85, "who-bram.png", "#94996c"), (4.95, "here.png", "#94996c"),
 ];
 impl Choose {
     fn new() -> Self {
         Self {
             rise: timeline!(at 0.0, animate 1080.0 => 0.0, Easing::Spring { mass: 1.0, stiffness: 110.0, damping: 19.0 }),
-            across: timeline!(at 0.7 => 1.2, animate 1240.0 => 960.0, Easing::EaseInOut, at 1.7 => 2.1, animate 960.0 => 1137.0, Easing::EaseInOut,
-                at 2.55 => 3.0, animate 1137.0 => 783.0, Easing::EaseInOut, at 3.6 => 4.15, animate 783.0 => 1460.0, Easing::EaseInOut,
-                // Then it strokes her head.
-                at 4.6 => 5.15, animate 1460.0 => 588.0, Easing::EaseInOut, at 5.2 => 5.5, animate 588.0 => 655.0, Easing::EaseInOut, at 5.5 => 5.8, animate 655.0 => 588.0, Easing::EaseInOut, at 5.8 => 6.1, animate 588.0 => 655.0, Easing::EaseInOut),
-            down: timeline!(at 0.7 => 1.2, animate 1010.0 => 846.0, Easing::EaseOut, at 3.6 => 4.15, animate 846.0 => 958.0, Easing::EaseIn,
-                at 4.6 => 5.15, animate 958.0 => 330.0, Easing::EaseInOut),
+            // Juno, Male, Zephyr, Companion, "Bring Him Over".
+            across: timeline!(at 0.7 => 1.2, animate 1240.0 => 960.0, Easing::EaseInOut, at 1.6 => 2.0, animate 960.0 => 968.0, Easing::EaseInOut,
+                at 2.4 => 2.85, animate 968.0 => 1087.0, Easing::EaseInOut, at 3.3 => 3.75, animate 1087.0 => 1105.0, Easing::EaseInOut, at 4.3 => 4.8, animate 1105.0 => 1455.0, Easing::EaseInOut,
+                // Then it strokes his moss.
+                at 5.25 => 5.8, animate 1455.0 => 575.0, Easing::EaseInOut, at 5.85 => 6.15, animate 575.0 => 640.0, Easing::EaseInOut, at 6.15 => 6.45, animate 640.0 => 575.0, Easing::EaseInOut, at 6.45 => 6.75, animate 575.0 => 640.0, Easing::EaseInOut),
+            down: timeline!(at 0.7 => 1.2, animate 1010.0 => 846.0, Easing::EaseOut, at 1.6 => 2.0, animate 846.0 => 202.0, Easing::EaseInOut,
+                at 2.4 => 2.85, animate 202.0 => 846.0, Easing::EaseInOut, at 3.3 => 3.75, animate 846.0 => 202.0, Easing::EaseInOut, at 4.3 => 4.8, animate 202.0 => 958.0, Easing::EaseInOut,
+                at 5.25 => 5.8, animate 958.0 => 365.0, Easing::EaseInOut),
         }
     }
 }
 impl Scene for Choose {
     fn duration(&self) -> Duration<'_> {
-        Duration::Seconds(6.3)
+        Duration::Seconds(7.0)
     }
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         let now = frame.seconds();
@@ -311,6 +315,70 @@ impl Scene for Meet {
                 {self.mira.draw(&frame, ctx, 80.0, 170.0)}
                 <text x="480" y="290">"Mira"</text>
             </g>
+        </g>)
+    }
+}
+
+/// The men, each panel driving in from the right and stopping against the last.
+#[derive(Debug)]
+struct Men {
+    films: [Film; 4],
+    drive: [KeyFramesAnimation<f32>; 4],
+}
+const MEN: [(&str, &str); 4] = [("Rei", "#c08f7a"), ("Sora", "#6f9bb0"), ("Zephyr", "#a9a2b0"), ("Kaelen", "#c49a3f")];
+impl Men {
+    fn new() -> Self {
+        let drive = |at: f32| timeline!(at at, animate 1960.0 => 0.0, Easing::Spring { mass: 1.0, stiffness: 120.0, damping: 21.0 });
+        Self {
+            films: ["rei.mp4", "sora.mp4", "zephyr.mp4", "kaelen.mp4"].map(|file| Film::new(file, 0.0..3.9, 800.0)),
+            drive: [drive(0.0), drive(0.16), drive(0.32), drive(0.48)],
+        }
+    }
+}
+impl Scene for Men {
+    fn duration(&self) -> Duration<'_> {
+        Duration::Seconds(3.8)
+    }
+    fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+        let place = |i: usize| Transform::translate(i as f32 * 480.0 + frame.animate(&self.drive[i]), 0.0);
+        let walls: Vec<Svgr> = MEN.iter().enumerate().map(|(i, (name, colour))| {
+            fframes::svgr!(<g transform={place(i)}>
+                <rect width="1960" height="1080" fill={*colour} />
+                <text x="240" y="205" text-anchor="middle" font-size="140" letter-spacing="-3" fill={CREAM}>{*name}</text>
+            </g>)
+        }).collect();
+        // In front of every wall, so Zephyr can reach into the panel beside him.
+        let men: Vec<Svgr> = (0..4).map(|i| fframes::svgr!(<g transform={place(i)}>{self.films[i].draw(&frame, ctx, -160.0, 120.0)}</g>)).collect();
+        fframes::svgr!(<g font-family={FACE} font-weight="900" font-stretch="condensed">{walls}{men}</g>)
+    }
+}
+
+/// Bram waddles in while his name grows out of the grass, then he hugs. He arrives 2.6 seconds into the clip.
+#[derive(Debug)]
+struct Bear {
+    film: Film,
+    grow: KeyFramesAnimation<f32>,
+}
+impl Bear {
+    fn new() -> Self {
+        Self {
+            film: Film::new("bram.mp4", 0.0..6.3, 1920.0),
+            grow: timeline!(at 0.5, animate 420.0 => 0.0, Easing::Spring { mass: 1.0, stiffness: 60.0, damping: 13.0 }),
+        }
+    }
+}
+impl Scene for Bear {
+    fn duration(&self) -> Duration<'_> {
+        Duration::Seconds(6.1)
+    }
+    fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+        fframes::svgr!(<g font-family={FACE} font-weight="900" font-stretch="condensed">
+            <rect width="1920" height="1080" fill="#d9d3b0" />
+            <g transform={Transform::translate(0.0, frame.animate(&self.grow))}>
+                <text x="120" y="921" font-size="420" letter-spacing="-10" fill="#4f6b3f">"Bram"</text>
+            </g>
+            <rect y="920" width="1920" height="160" fill="#4f6b3f" />
+            {self.film.draw(&frame, ctx, 0.0, 70.0)}
         </g>)
     }
 }
