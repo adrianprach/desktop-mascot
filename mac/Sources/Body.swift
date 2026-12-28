@@ -601,7 +601,10 @@ final class Body: Being {
         var m = Mesh(); let n = 12
         for j in 0...n { for i in 0...n {
             let u = Float(i) / Float(n), v = Float(j) / Float(n)
-            let p = (c[0] * (1 - u) + c[1] * u) * (1 - v) + (c[3] * (1 - u) + c[2] * u) * v
+            // In steps: older Swift compilers give up on it as one expression.
+            let top: SIMD2<Float> = c[0] * (1 - u) + c[1] * u
+            let bottom: SIMD2<Float> = c[3] * (1 - u) + c[2] * u
+            let p: SIMD2<Float> = top * (1 - v) + bottom * v
             m.points.append(surface(p.x, p.y, front: front, lift: lift)); m.colors.append(color); m.uvs.append(.zero)
         } }
         let w = Int32(n + 1)
@@ -805,14 +808,17 @@ final class Body: Being {
         // Height and half-width, then depth in front and behind: Original's from the photo, the others' from the sheet.
         // Cheeks stay full to just under the eyes, then curve in quickly to a small, soft chin.
         // Men have a broader chin and a squarer jaw.
-        let rows: [(Float, Float, SIMD2<Float>, SIMD2<Float>)] = (man ? [
+        // The chin apart from the rest, so that older Swift compilers can manage it.
+        let chin: [(Float, Float, SIMD2<Float>, SIMD2<Float>)] = man ? [
             (0.7730, 0.0190, [0.064, -0.028], [0.068, -0.020]), (0.7760, 0.0345, [0.070, -0.010], [0.074, -0.008]), (0.7840, 0.0490, [0.0765, 0.020], [0.081, 0.006]),
             (0.7940, 0.0610, [0.0825, 0.050], [0.087, 0.022]), (0.8070, 0.0700, [0.087, 0.070], [0.0895, 0.038])] : [
             (0.7750, 0.0060, [0.064, -0.028], [0.068, -0.020]), (0.7775, 0.0205, [0.070, -0.010], [0.074, -0.008]), (0.7840, 0.0372, [0.0765, 0.020], [0.081, 0.006]),
-            (0.7940, 0.0525, [0.0825, 0.050], [0.087, 0.022]), (0.8070, 0.0655, [0.087, 0.070], [0.0895, 0.038])]) + [
+            (0.7940, 0.0525, [0.0825, 0.050], [0.087, 0.022]), (0.8070, 0.0655, [0.087, 0.070], [0.0895, 0.038])]
+        let rest: [(Float, Float, SIMD2<Float>, SIMD2<Float>)] = [
             (0.8220, 0.0745, [0.0895, 0.080], [0.0895, 0.055]),
             (0.8400, 0.0790, [0.091, 0.088], [0.090, 0.070]), (0.8600, 0.0800, [0.092, 0.095], [0.091, 0.086]), (0.9000, 0.0800, [0.090, 0.098], [0.092, 0.094]),
             (0.9400, 0.0700, [0.076, 0.085], [0.078, 0.083]), (0.9700, 0.0450, [0.048, 0.055], [0.048, 0.055]), (0.9820, 0.0060, [0.008, 0.010], [0.008, 0.010])]
+        let rows = chin + rest
         var m = stack(rows.map { r in let d = style.hair == .original ? r.2 : r.3; return (r.0, r.1, d.x, d.y) }, color: V3(1, 1, 1), steps: 8, segments: 96)
         for i in m.points.indices {
             var p = m.points[i]
