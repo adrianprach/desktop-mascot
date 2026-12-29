@@ -30,6 +30,16 @@ final class App: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--welcome") { welcome() }
     }
     private var handShown = false
+    /// macOS lets only the app in front change the pointer, and she never is. This asks for an exception. Apple has not documented it,
+    /// so it is looked up while running: if it ever goes away, the pointer just stays an arrow.
+    private func allowHand() {
+        typealias Connection = @convention(c) () -> Int32
+        typealias SetProperty = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
+        let loaded = UnsafeMutableRawPointer(bitPattern: -2) // RTLD_DEFAULT
+        guard let connection = dlsym(loaded, "CGSMainConnectionID"), let set = dlsym(loaded, "CGSSetConnectionProperty") else { return }
+        let id = unsafeBitCast(connection, to: Connection.self)()
+        _ = unsafeBitCast(set, to: SetProperty.self)(id, id, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
+    }
     /// The pointer is a hand over her. Only where nothing covers her, such as her own menu.
     private func show(_ g: Grasp?) {
         let mine = g == .closed || (g != nil && NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == floater.panel.windowNumber)
@@ -39,6 +49,7 @@ final class App: NSObject, NSApplicationDelegate {
     /// She comes onto the desktop. A new user has chosen her first.
     private func arrive() {
         guard timer == nil else { return }
+        allowHand()
         floater.onGrasp = { [unowned self] in show($0) }
         callOver()
         floater.tick(0.016)
