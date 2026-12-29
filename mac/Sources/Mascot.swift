@@ -392,6 +392,7 @@ final class Mascot {
         case .sora: (0.33, 4.6, 0.44)
         case .zephyr: (0.38, 5.0, 0.47)
         case .kaelen: (0.30, 4.2, 0.44)
+        case .damian: (0.36, 4.8, 0.46)
         case .bram: stage.companion?.gait ?? (0.30, 5.0, 0.40)
         }
     }
@@ -447,6 +448,7 @@ final class Mascot {
             case .zephyr: t.tilt = 0; t.thigh = .zero; t.knee = .zero; t.armOut += SIMD2(repeating: 0.13); t.lean -= 0.05; t.curl = SIMD2(repeating: 1.7)   // planted, chest out, ready for a portrait
             case .kaelen:   // all his weight on one leg, a hand in his pocket
                 Mascot.set(&t, 0, Mascot.pocket); t.wrist[0] = 0.3; t.curl[0] = 1.6; t.tilt *= 1.2; t.lean -= 0.03
+            case .damian: t.tilt *= 0.65; t.thigh *= 0.4; t.knee *= 0.4; t.lean -= 0.03   // squared up, shoulders back
             case .bram: break
             case .ponytail: t.tilt *= 0.72; t.thigh *= 0.5; t.knee *= 0.5; t.elbow -= SIMD2(repeating: 0.12); t.lean -= 0.02   // straight as a ruler
             }
@@ -492,6 +494,7 @@ final class Mascot {
             case .zephyr: t.armSwing *= 1.2; t.armOut += SIMD2(repeating: 0.10); t.elbow = SIMD2(repeating: 0.2); t.curl = SIMD2(repeating: 1.7); t.lean = -0.04; t.twist = s * 0.12; t.headPitch = -0.06   // sweeping in, so the cape can follow
             case .kaelen:   // a tired roll of the shoulders, one hand in his pocket
                 Mascot.set(&t, 0, Mascot.pocket); t.wrist[0] = 0.3; t.curl[0] = 1.6; t.armSwing[1] *= 0.6; t.lean = 0.02; t.roll = s * 0.022; t.headPitch += 0.03
+            case .damian: t.elbow = SIMD2(repeating: 0.20); t.lean = 0.01; t.twist = s * 0.06; t.headPitch = 0   // straight to the point
             case .ponytail: t.elbow = SIMD2(repeating: 0.14); t.lean = 0; t.twist = s * 0.03; t.headPitch = 0; t.armSwing *= 1.1   // marching
             }
             k = 1 - exp(-16 * dt)
@@ -544,6 +547,7 @@ final class Mascot {
             case .sora: t.knee = .zero; t.lean -= 0.02
             case .zephyr: t.knee = .zero; t.lean -= 0.07; t.headPitch -= 0.06
             case .kaelen: t.knee = .zero; t.lean -= 0.08; t.headRoll -= 0.05
+            case .damian: t.knee = .zero; t.lean -= 0.03; t.headPitch -= 0.03
             case .bram: break
             }
         case .leap:
@@ -568,8 +572,8 @@ final class Mascot {
             k = 1 - exp(-14 * dt)
         case .ledge:
             // Hands on the edge beside her, legs swinging in turn.
-            let pace: Float = switch nature { case .original: 1.7; case .buns: 2.0; case .blazer: 1.9; case .mira: 1.6; case .ponytail: 2.2; case .pip: 3.0; case .bob: 4.2; case .rei: 1.8; case .sora: 1.5; case .zephyr: 1.9; case .kaelen: 1.4; case .bram: 2 }
-            let on = smooth(0.9, 1, seat), far: Float = nature == .bob ? 0.55 : [.ponytail, .mira, .sora, .kaelen].contains(nature) ? 0.30 : 0.45, s = sin(clock * pace)
+            let pace: Float = switch nature { case .original: 1.7; case .buns: 2.0; case .blazer: 1.9; case .mira: 1.6; case .ponytail: 2.2; case .pip: 3.0; case .bob: 4.2; case .rei: 1.8; case .sora: 1.5; case .zephyr: 1.9; case .kaelen: 1.4; case .damian: 1.5; case .bram: 2 }
+            let on = smooth(0.9, 1, seat), far: Float = nature == .bob ? 0.55 : [.ponytail, .mira, .sora, .kaelen, .damian].contains(nature) ? 0.30 : 0.45, s = sin(clock * pace)
             t.yaw = side * 0.72; t.headYaw -= side * 0.40
             t.knee = SIMD2(-far * 0.75 + s * far, -far * 0.75 - s * far) * on
             t.armOut = SIMD2(repeating: 0.24); t.armSwing = SIMD2(repeating: -0.12); t.elbow = SIMD2(repeating: 0.10); t.elbowOut = SIMD2(repeating: -0.08)
@@ -663,6 +667,19 @@ final class Mascot {
                     Mascot.set(&t, i, simd_mix(rest, a.lowHalf, SIMD4(repeating: tug))); t.elbow[i] -= 0.10 * pull; t.palm[i] = a[4] * tug; t.lift[i] = a[5] * tug; t.wrist[i] = a[6] * tug; t.curl[i] = mix(t.curl[i], a[7], tug)
                 } }
                 t.headPitch = -0.05 * tug + 0.12 * after; t.headYaw = sin((time - 2.8) * 5.5) * 0.24 * after; t.headRoll = -0.04; e.lid = after > 0.5 ? 0.7 : 0
+            case .damian:
+                // Straightens his tie, then looks at his watch. You have a minute.
+                let tie = smooth(0.1, 0.6, time) * (1 - smooth(1.9, 2.4, time)), look = smooth(2.2, 2.7, time) * (1 - smooth(4.3, 4.9, time))
+                for i in 0..<2 {
+                    let rest = SIMD4(t.armSwing[i], t.armOut[i], t.elbow[i], t.elbowOut[i])
+                    if tie > 0, let a = Habit.arms["fiddle"]?[i] {
+                        Mascot.set(&t, i, simd_mix(rest, a.lowHalf, SIMD4(repeating: tie))); t.elbow[i] += 0.05 * sin(time * 7) * tie
+                        t.palm[i] = a[4] * tie; t.lift[i] = a[5] * tie; t.wrist[i] = a[6] * tie; t.curl[i] = mix(t.curl[i], a[7], tie)
+                    }
+                    if i == 1, look > 0 { Mascot.set(&t, 1, simd_mix(SIMD4(t.armSwing[1], t.armOut[1], t.elbow[1], t.elbowOut[1]), [0.392, 0.384, 1.042, -1.727], SIMD4(repeating: look))); t.palm[1] = mix(t.palm[1], -2.1, look); t.curl[1] = mix(t.curl[1], 2.2, look) }
+                }
+                t.headPitch = -0.05 * tie + 0.26 * look; t.headYaw *= 1 - max(tie, look); t.headYaw += 0.12 * look; t.lean = -0.03
+                if look > 0.4 { e.gaze = SIMD2(0.25, -1) }
             case .ponytail:
                 // Arms crossed, tapping one foot.
                 Mascot.set(&t, 0, [0.492, 0.051, 0.437, -1.402]); Mascot.set(&t, 1, [0.347, 0.046, 0.395, -1.385])

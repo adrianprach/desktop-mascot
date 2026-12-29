@@ -59,7 +59,7 @@ if [ "$checks" -eq 1 ]; then
     runs=()
     at_once=$(( $(sysctl -n hw.ncpu) - 1 ))
     [ "$at_once" -ge 1 ] || at_once=1
-    for who in original blazer buns bob ponytail pip mira rei sora zephyr kaelen bram; do
+    for who in original blazer buns bob ponytail pip mira rei sora zephyr kaelen damian bram; do
         while [ "$(jobs -rp | wc -l)" -ge "$at_once" ]; do sleep 0.2; done
         .build/test ".build/moves-$who.png" "$who" > ".build/test-$who.log" 2>&1 &
         runs+=("$!:$who")

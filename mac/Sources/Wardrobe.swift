@@ -5,7 +5,7 @@ import SceneKit
 enum Top: String, Choice {
     case sailor = "original", blazer, cardigan = "buns", scarf = "bob", vest = "ponytail"
     case tee, jersey, shirt, sweater, hoodie, bomber, track, duffle, trench, pinafore
-    case slipped, officer, caped, longcoat
+    case slipped, officer, caped, longcoat, suit
     var label: String {
         switch self {
         case .sailor: "Sailor, Ribbon"
@@ -27,6 +27,7 @@ enum Top: String, Choice {
         case .officer: "Officer Coat"
         case .caped: "Uniform and Cape"
         case .longcoat: "Long Open Coat"
+        case .suit: "Suit and Tie"
         }
     }
     /// Hangs over the skirt instead of ending at the waist.
@@ -40,7 +41,7 @@ enum Top: String, Choice {
         switch self {
         case .cardigan, .hoodie: 1.10
         case .bomber, .sweater, .duffle: 1.16
-        case .vest, .track, .trench, .pinafore, .slipped, .officer, .caped, .longcoat: 1.06
+        case .vest, .track, .trench, .pinafore, .slipped, .officer, .caped, .longcoat, .suit: 1.06
         default: 1
         }
     }
@@ -64,6 +65,7 @@ enum Top: String, Choice {
         case .officer: rgb(44, 54, 78)
         case .caped: rgb(42, 40, 46)
         case .longcoat: rgb(70, 67, 58)
+        case .suit: rgb(55, 57, 63)
         }
     }
     var cuff: V3 {
@@ -73,6 +75,7 @@ enum Top: String, Choice {
         case .cardigan: rgb(130, 120, 112)
         case .scarf: rgb(46, 47, 53)
         case .vest: rgb(196, 190, 181)
+        case .suit: cloth
         default: cloth * 0.86
         }
     }
@@ -97,6 +100,7 @@ enum Top: String, Choice {
         switch self {
         case .sailor, .scarf: return Body.sailorShape
         case .blazer: return [(0.403, 0.130, 0.119, 0.119), (0.408, 0.134, 0.123, 0.123), (0.46, 0.121, 0.112, 0.112), (0.52, 0.104, 0.099, 0.097), (0.59, 0.097, 0.092, 0.090), (0.63, 0.096, 0.082, 0.089), (0.67, 0.095, 0.070, 0.083)] + shoulders
+        case .suit: return [(0.403, 0.129, 0.118, 0.118), (0.408, 0.133, 0.122, 0.122), (0.46, 0.121, 0.112, 0.112), (0.52, 0.106, 0.100, 0.098), (0.59, 0.100, 0.094, 0.092), (0.63, 0.099, 0.083, 0.090), (0.67, 0.098, 0.071, 0.084), (0.70, 0.092, 0.058, 0.076), (0.722, 0.067, 0.043, 0.062), (0.735, 0.032, 0.032, 0.042)]
         case .cardigan: return [(0.366, 0.128, 0.117, 0.117), (0.370, 0.132, 0.121, 0.121), (0.402, 0.132, 0.121, 0.121), (0.414, 0.138, 0.127, 0.127), (0.47, 0.129, 0.119, 0.119), (0.53, 0.112, 0.105, 0.103), (0.59, 0.102, 0.096, 0.094), (0.63, 0.099, 0.084, 0.093), (0.67, 0.096, 0.071, 0.086)] + shoulders
         case .vest: return [(0.386, 0.127, 0.116, 0.116), (0.390, 0.131, 0.120, 0.120), (0.420, 0.129, 0.118, 0.118), (0.432, 0.134, 0.123, 0.123), (0.48, 0.124, 0.115, 0.115), (0.53, 0.109, 0.103, 0.101), (0.59, 0.100, 0.095, 0.093), (0.63, 0.098, 0.083, 0.091), (0.67, 0.096, 0.070, 0.085)] + shoulders
         case .tee, .jersey: return plain(0.390, 0.132).dropLast(2) + [(0.717, 0.066, 0.046, 0.064), (0.7245, 0.047, 0.040, 0.050)]   // a low crew neck
@@ -114,7 +118,11 @@ enum Bottom: String, Choice { case skirt, trousers, shorts
     var label: String { self == .skirt ? "Pleated Skirt" : rawValue.capitalized }
 }
 enum Pattern: String, Choice {
-    case plain, stripes, plaid, check, dots, camo, quilted
+    case plain, stripes, plaid, check, dots, camo, quilted, pinstripes
+    /// Between two pinstripes: 48 go round a top, so they meet at the back.
+    static let pin: Float = 0.11 * 2 * .pi / 48
+    /// Fine upright lines need more points round the cloth than other patterns.
+    func round(_ usual: Int, _ fine: Int) -> Int { self == .pinstripes ? fine : usual }
     /// The colour of a point of cloth: `u` runs round it and `v` up it, in body heights.
     func on(_ base: V3, _ u: Float, _ v: Float) -> V3 {
         func wrap(_ x: Float, _ by: Float) -> Float { let r = x / by; return r - r.rounded(.down) }
@@ -128,6 +136,7 @@ enum Pattern: String, Choice {
             var c = base * (1 - 0.34 * band(u, 0.048, 0.5, 0.42)) * (1 - 0.34 * band(v, 0.048, 0.5, 0.42))
             c += (other - c) * 0.38 * max(band(u, 0.048, 0.02, 0.05, 0.05), band(v, 0.048, 0.02, 0.05, 0.05)); return c
         case .check: return base * (1 - 0.24 * band(u, 0.022, 0.5, 0.42, 0.10)) * (1 - 0.24 * band(v, 0.022, 0.5, 0.42, 0.10))
+        case .pinstripes: return base + (other - base) * 0.24 * band(u, Pattern.pin, 0.5, 0.08, 0.10)
         case .dots:
             let row = (v / 0.028).rounded(.down), x = wrap(u + (row.truncatingRemainder(dividingBy: 2) == 0 ? 0 : 0.014), 0.028) - 0.5, y = wrap(v, 0.028) - 0.5
             return base + (other - base) * (1 - smooth(0.18, 0.28, sqrt(x * x + y * y)))
@@ -209,6 +218,7 @@ extension Body {
             coatPockets(dark)
             patch([(-90, 690), (-60, 640), (0, 626)], [(90, 690), (60, 640), (0, 626)], 0.0024, cloth * 0.97, front: false, border: 1.0); ink([(0, 480), (0, 206)], 0.0011, dark, front: false)
         case .slipped, .officer, .caped, .longcoat: dressCoat()
+        case .suit: dressSuit()
         case .pinafore:
             // A bodice in the skirt's own cloth over a shirt.
             shell(tint.skirt)
@@ -259,23 +269,41 @@ extension Body {
 
     // MARK: Trousers and shorts
 
+    /// Pinstripes along a rounded piece, `count` of them, following its own rings so that they never break. `much` fades them by height.
+    func lined(_ m: Mesh, _ segments: Int, _ count: Int, _ much: (Float) -> Float = { _ in 1 }) -> Mesh {
+        var m = m
+        for i in m.points.indices where i > 0 && i < m.points.count - 1 {
+            let c = m.colors[i], k = Float((i - 1) % segments) / Float(segments)
+            m.colors[i] = c + (Pattern.pinstripes.on(c, k * Float(count) * Pattern.pin, 0) - c) * much(m.points[i].y)
+        }
+        return m
+    }
     func buildTrousers() {
         let cloth = tint.skirt, dark = tint.skirtDark, long = style.bottom == .trousers, print = style.bottomPattern
-        func dyed(_ m: Mesh, _ x: Float, _ round: Float) -> Mesh { var m = m; for i in m.points.indices { let p = m.points[i]; m.colors[i] = print.on(m.colors[i], atan2(p.x - x, p.z) * round, p.y) }; return m }
+        func dyed(_ m: Mesh, _ x: Float, _ round: Float) -> Mesh {
+            if print == .pinstripes { return x == 0 ? lined(m, 400, 40) { smooth(0.385, 0.425, $0) } : lined(m, 176, 16) }
+            var m = m; for i in m.points.indices { let p = m.points[i]; m.colors[i] = print.on(m.colors[i], atan2(p.x - x, p.z) * round, p.y) }; return m }
+        /// The seat's pinstripes lie where the legs' do, so they run on from one to the other.
+        func seated(_ m: Mesh) -> Mesh {
+            guard print == .pinstripes else { return dyed(m, 0, 0.09) }
+            var m = m
+            for i in m.points.indices { let p = m.points[i], x = p.x * trim(p.y), k = acos(max(-1, min(1, (x - (x < 0 ? -0.046 : 0.046)) / (man ? 0.0385 : 0.0445)))) / (2 * .pi); m.colors[i] = print.on(m.colors[i], (p.z < 0 ? 1 - k : k) * 16 * Pattern.pin, 0) }
+            return m
+        }
         // Loose and plain round the hips.
         let waist: [(Float, Float, Float, Float)] = style.top.longTop ? [(0.575, 0.080, 0.070, 0.070), (0.545, 0.086, 0.076, 0.076)] : [(0.605, 0.0785, 0.0735, 0.0735), (0.578, 0.0835, 0.0775, 0.0775), (0.545, 0.089, 0.081, 0.081)]
         let round: (V3) -> Float = { 1.04 - 0.14 * smooth(0.05, 0.10, abs($0.x)) }
-        attach(shaded(dyed(stack([(0.488, 0.080, 0.070, 0.070), (0.490, 0.0955, 0.083, 0.083), (0.50, 0.095, 0.083, 0.083)] + waist.reversed(), color: cloth, steps: 7, segments: 96), 0, 0.09), round), to: hips, plain, line)
+        attach(shaded(dyed(stack([(0.488, 0.080, 0.070, 0.070), (0.490, 0.0955, 0.083, 0.083), (0.50, 0.095, 0.083, 0.083)] + waist.reversed(), color: cloth, steps: 7, segments: print.round(96, 400)), 0, 0.09), round), to: hips, plain, line)
         // The seat draws up on a chair (see `setSkirt`), so it rests on the cushion.
-        attach(shaded(dyed(stack([(0.372, 0.030, 0.026, 0.026), (0.380, 0.074, 0.056, 0.056), (0.400, 0.094, 0.072, 0.072), (0.45, 0.099, 0.082, 0.082), (0.498, 0.095, 0.083, 0.083)], color: cloth, steps: 7, segments: 96), 0, 0.09), round), to: lining, plain, nil)
+        attach(shaded(seated(stack([(0.372, 0.030, 0.026, 0.026), (0.380, 0.074, 0.056, 0.056), (0.400, 0.094, 0.072, 0.072), (0.45, 0.099, 0.082, 0.082), (0.498, 0.095, 0.083, 0.083)], color: cloth, steps: 7, segments: print.round(96, 400))), round), to: lining, plain, nil)
         if !style.top.longTop { attach(stack([(0.576, 0.085, 0.0795, 0.0795), (0.579, 0.0865, 0.081, 0.081), (0.603, 0.0815, 0.0765, 0.0765), (0.606, 0.079, 0.074, 0.074)], color: cloth * 1.22, segments: 64), to: hips, plain, line) }
         for i in 0..<2 {
             let s: Float = i == 0 ? -1 : 1, x = s * 0.046
             let shade: (V3) -> Float = { p in (1.05 - 0.17 * smooth(0.010, 0.040, abs(p.x - x))) * (1 + 0.05 * sin(p.y * 120 + p.z * 40) * smooth(0.06, 0.0, abs(p.y - 0.225))) }
             let upper: [(Float, Float, Float, Float)] = long ? [(0.186, 0.014, 0.014, 0.014), (0.200, 0.0320, 0.0350, 0.0350), (0.235, 0.0345, 0.0385, 0.0385)] : [(0.262, 0.034, 0.037, 0.037), (0.266, 0.0425, 0.0465, 0.0465)]
-            attach(shaded(dyed(stack(upper + [(0.31, 0.0420, 0.0460, 0.0460), (0.37, 0.0450, 0.0500, 0.0500), (0.42, 0.0420, 0.0480, 0.0480), (0.462, 0.018, 0.022, 0.022)], x: x, z: -0.003, color: cloth, steps: 7, segments: 56), x, 0.04), shade), to: thigh[i], plain, line)
+            attach(shaded(dyed(stack(upper + [(0.31, 0.0420, 0.0460, 0.0460), (0.37, 0.0450, 0.0500, 0.0500), (0.42, 0.0420, 0.0480, 0.0480), (0.462, 0.018, 0.022, 0.022)], x: x, z: -0.003, color: cloth, steps: 7, segments: print.round(56, 176)), x, 0.04), shade), to: thigh[i], plain, line)
             if long {
-                attach(shaded(dyed(stack([(0.052, 0.0270, 0.0300, 0.0300), (0.055, 0.0320, 0.0360, 0.0360), (0.075, 0.0330, 0.0365, 0.0370), (0.14, 0.0325, 0.0355, 0.0375), (0.200, 0.0335, 0.0370, 0.0375), (0.235, 0.0340, 0.0375, 0.0380), (0.256, 0.024, 0.026, 0.026), (0.266, 0.010, 0.011, 0.011)], x: x, z: -0.006, color: cloth, steps: 7, segments: 56), x, 0.04), shade), to: shin[i], plain, line)
+                attach(shaded(dyed(stack([(0.052, 0.0270, 0.0300, 0.0300), (0.055, 0.0320, 0.0360, 0.0360), (0.075, 0.0330, 0.0365, 0.0370), (0.14, 0.0325, 0.0355, 0.0375), (0.200, 0.0335, 0.0370, 0.0375), (0.235, 0.0340, 0.0375, 0.0380), (0.256, 0.024, 0.026, 0.026), (0.266, 0.010, 0.011, 0.011)], x: x, z: -0.006, color: cloth, steps: 7, segments: print.round(56, 176)), x, 0.04), shade), to: shin[i], plain, line)
                 for (y, d) in [(Float(0.094), Float(1)), (0.080, -1), (0.232, 1)] { crease([V3(x - 0.018, y + 0.004 * d, 0.0255), V3(x - 0.002, y - 0.002, 0.0318), V3(x + 0.015, y + 0.003 * d, 0.0270)], 0.0011, dark, to: shin[i]) { _ in V3(0, 0, 1) } }
             }
             bootShaft(s, x, shin[i], 1)

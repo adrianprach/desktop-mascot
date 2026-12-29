@@ -31,7 +31,7 @@ enum HairColour: String, Swatch {
     var dot: V3 { tones.0 }
 }
 enum EyeShape: String, Choice {
-    case calm, sleepy, bright, sharp, gentle, sly, dots
+    case calm, sleepy, bright, sharp, gentle, sly, narrow, dots
     /// How far the lids hang, how much higher the outer corner sits, how much taller the eye is, the size of the iris, and how tired she looks underneath.
     var form: (droop: CGFloat, tilt: CGFloat, tall: CGFloat, iris: CGFloat, tired: CGFloat) {
         switch self {
@@ -40,6 +40,7 @@ enum EyeShape: String, Choice {
         case .bright: (0, 0.0010, 0.0062, 1.18, 0.15)
         case .sharp: (0.14, 0.0090, 0.0006, 0.90, 0.45)
         case .sly: (0.36, 0.0040, 0.0010, 1.02, 0.15)
+        case .narrow: (0.34, 0.0075, 0, 0.84, 0.60)
         case .dots: (0, 0, 0, 1, 0)
         case .gentle: (0.06, -0.0062, 0.0022, 1.08, 0.30)
         }
@@ -66,8 +67,8 @@ enum EyeColour: String, Swatch {
     var dot: V3 { V3(SIMD3<Float>(tones.0[0])) / 255 }
 }
 enum Brows: String, Choice {
-    case level, soft, raised, stern
-    var lift: CGFloat { switch self { case .level: 0; case .soft: 0.0012; case .raised: 0.0025; case .stern: -0.0016 } }
+    case level, soft, raised, stern, furrowed
+    var lift: CGFloat { switch self { case .level: 0; case .soft: 0.0012; case .raised: 0.0025; case .stern, .furrowed: -0.0016 } }
 }
 enum Mouth: String, Choice { case flat, small, smile, cat, smirk, grin, frown }
 enum ClothColour: String, Swatch {
@@ -115,7 +116,7 @@ enum LegColour: String, Swatch {
         }
     }
 }
-enum Shoes: String, Choice { case loafers, canvas, boots, laced, strapped
+enum Shoes: String, Choice { case loafers, canvas, boots, laced, strapped, oxfords
     var label: String { switch self { case .canvas: "Canvas Shoes"; case .laced: "Laced Boots"; case .strapped: "Strapped Boots"; default: rawValue.capitalized } }
 }
 enum ShoeColour: String, Swatch {
@@ -196,11 +197,12 @@ extension Look {
         case .pip: Style(hair: .curls, fringe: .side, hairColour: .apricot, eyes: .sly, eyeColour: .green, brows: .raised, mouth: .smirk, top: .bomber, topColour: .green, skirtColour: .navy, bottomPattern: .plaid, legs: .short, legColour: .cream, shoes: .canvas, shoeColour: .red, headwear: .clip, extraColour: .red, height: .short, nature: self)
         // The user's own request: blonde and smug. The look is the one they settled on in the customise window.
         case .mira: Style(hair: .mullet, fringe: .side, hairColour: .gold, eyes: .sharp, eyeColour: .violet, brows: .level, mouth: .smirk, top: .vest, topColour: .sky, legs: .tights, legColour: .charcoal, shoes: .boots, shoeColour: .plum, height: .short, nature: self)
-        // Four men after the user's own sheet, on the same skeleton.
+        // Five men after the user's own sheets, on the same skeleton.
         case .rei: Style(hair: .tousled, fringe: .wispy, hairColour: .black, eyes: .sharp, eyeColour: .stone, brows: .level, mouth: .flat, top: .slipped, bottom: .trousers, skirtColour: .black, legs: .short, legColour: .charcoal, shoes: .laced, shoeColour: .tan, gender: .male, nature: self)
         case .sora: Style(hair: .shoulderTail, fringe: .curtain, hairColour: .white, eyes: .gentle, eyeColour: .green, brows: .level, mouth: .smile, top: .officer, bottom: .trousers, skirtColour: .grey, legs: .short, legColour: .charcoal, shoes: .loafers, shoeColour: .espresso, glasses: true, gender: .male, nature: self)
         case .zephyr: Style(hair: .spiky, fringe: .side, hairColour: .silver, eyes: .sharp, eyeColour: .red, brows: .stern, mouth: .smirk, top: .caped, bottom: .trousers, skirtColour: .black, legs: .short, legColour: .charcoal, shoes: .strapped, shoeColour: .black, gloves: true, gender: .male, nature: self)
         case .kaelen: Style(hair: .swept, fringe: .back, hairColour: .black, eyes: .sly, eyeColour: .amber, brows: .raised, mouth: .smirk, top: .longcoat, bottom: .trousers, skirtColour: .black, legs: .short, legColour: .charcoal, shoes: .strapped, shoeColour: .black, glasses: true, shades: true, gloves: true, gender: .male, nature: self)
+        case .damian: Style(hair: .slicked, fringe: .back, hairColour: .black, eyes: .narrow, eyeColour: .stone, brows: .furrowed, mouth: .flat, top: .suit, topPattern: .pinstripes, bottom: .trousers, skirtColour: .charcoal, bottomPattern: .pinstripes, legs: .short, legColour: .charcoal, shoes: .oxfords, shoeColour: .black, extraColour: .red, gender: .male, height: .tall, nature: self)
         // Of a companion's style only the fur (`topColour`), moss (`skirtColour`), scarf, height and nature count.
         case .bram: Style(hair: .crop, hairColour: .brown, eyes: .dots, eyeColour: .stone, brows: .soft, mouth: .cat, top: .tee, skirtColour: .original, legs: .short, legColour: .umber, shoes: .boots, shoeColour: .brown, extraColour: .mustard, gender: .companion, nature: self)
         }

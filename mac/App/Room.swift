@@ -55,6 +55,7 @@ extension Look {
         case .sora: return (c(0xa9c6d6), c(0x6a4c8c))
         case .zephyr: return (c(0xb9d0cf), c(0x8a4a58))
         case .kaelen: return (c(0xe6cf94), c(0x2f6148))
+        case .damian: return (c(0xc3ccd6), c(0xa63446))
         case .bram: return (c(0xd6cfae), c(0x4f6b3f))
         }
     }

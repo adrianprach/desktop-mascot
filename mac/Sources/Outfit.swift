@@ -7,12 +7,12 @@ extension Body {
 
     private func fit(_ p: (Float, Float)) -> (Float, Float) {
         // Her chest is a little longer than the sheet's.
-        let y = p.1 / 1000, h = y > 0.545 ? min(0.545 + (y - 0.545) * stretch / 1.07, [.cardigan, .vest, .shirt, .pinafore].contains(style.top) ? 0.763 : 1) : y
+        let y = p.1 / 1000, h = y > 0.545 ? min(0.545 + (y - 0.545) * stretch / 1.07, [.cardigan, .vest, .shirt, .pinafore, .suit].contains(style.top) ? 0.763 : 1) : y
         return (p.0 * 0.88, (h + 0.010) * 1025)
     }
     func flip(_ s: Float, _ l: Line) -> Line { l.map { (s * $0.0, $0.1) } }
     /// A piece of cloth between two edges, with an inked border.
-    func patch(_ a: Line, _ b: Line, _ lift: Float, _ color: V3, front: Bool = true, border: Float = 1.7, columns: Int32 = 16) {
+    func patch(_ a: Line, _ b: Line, _ lift: Float, _ color: V3, front: Bool = true, border: Float = 1.7, columns: Int32 = 16, print: Pattern = .plain) {
         let a = a.map(fit), b = b.map(fit)
         if border > 0 {
             var p = a.map { SIMD2($0.0, $0.1) }, q = b.map { SIMD2($0.0, $0.1) }
@@ -26,7 +26,7 @@ extension Body {
             p[0] += up; q[0] += up; p[n] += down; q[n] += down
             sheet(p.map { ($0.x, $0.y) }, q.map { ($0.x, $0.y) }, lift, columns: columns, front: front) { _, _ in Body.ink }
         }
-        sheet(a, b, lift + (border > 0 ? 0.0010 : 0), columns: columns, front: front) { _, _ in color }
+        sheet(a, b, lift + (border > 0 ? 0.0010 : 0), columns: print == .plain ? columns : 72, front: front) { x, y in print.on(color, x / 892, y / 1000) }
     }
     func ink(_ l: Line, _ w: Float = 0.0007, _ color: V3? = nil, lift: Float = 0.0022, front: Bool = true) { pen(l.map(fit), w, lift, color ?? Body.ink, front: front) }
     func button(_ x: Float, _ y: Float, _ r: Float, _ color: V3) {
@@ -70,11 +70,19 @@ extension Body {
             ink([(-142, top + 5), (0, top + 1), (142, top + 5)], 0.0009, color * 0.8, lift: 0.0014, front: front)
         }
     }
-    func shell(_ color: V3) {
+    /// `gap` cuts the front open below `under`: half the width of the opening at each height.
+    func shell(_ color: V3, under: Float = 0, gap: ((Float) -> Float)? = nil) {
         let knitted = style.top == .sweater
-        var cloth = stack(blouse, color: color, steps: style.topPattern == .plain ? 6 : 12, segments: style.topPattern == .plain && !knitted ? 112 : 240)
+        var cloth = stack(blouse, color: color, steps: style.topPattern == .plain || style.topPattern == .pinstripes ? 6 : 12, segments: style.topPattern == .plain && !knitted && gap == nil ? 112 : style.topPattern.round(240, 480) * (gap != nil && style.topPattern != .pinstripes ? 2 : 1))
         let print = style.top == .pinafore ? style.bottomPattern : style.topPattern
         for i in cloth.points.indices { let p = cloth.points[i], a = atan2(p.x, p.z); cloth.colors[i] = print.on(color, a * 0.11, p.y > 0.545 ? p.y * stretch : p.y * hem) * (knitted ? 0.92 + 0.12 * abs(sin(a * 26 + 0.8 * sin(p.y * 90))) : 1) }
+        if let gap {
+            for i in cloth.points.indices { let p = cloth.points[i], g = gap(p.y); if p.z > 0 && p.y < under && abs(abs(p.x) - g) < 0.0010 { cloth.points[i].x = p.x < 0 ? -g : g } }
+            let floor = blouse[0].0 + 0.0005   // open underneath as well
+            func cut(_ p: V3) -> Bool { p.y < floor || p.z > 0 && p.y < under && abs(p.x) < gap(p.y) + 0.0002 }
+            let all = cloth.tris; cloth.tris = []
+            for i in stride(from: 0, to: all.count, by: 3) where !(0..<3).allSatisfy({ cut(cloth.points[Int(all[i + $0])]) }) { cloth.tris += all[i..<i + 3] }
+        }
         attach(shaded(cloth) { p in (1.04 - 0.13 * smooth(0.055, 0.125, abs(p.x)) - 0.06 * smooth(0.62, 0.70, p.y)) * drape(p, from: 0.60, to: 0.44) }, to: chest, fabric, fabricLine)
     }
 

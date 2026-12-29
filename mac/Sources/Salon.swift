@@ -5,7 +5,7 @@ import simd
 enum Hair: String, Choice {
     case original, blazer, buns, bob, ponytail
     case pixie, rounded, neatBob, lob, layered, long, hime, waves, curls, mullet, wolf, wild
-    case crop, tousled, spiky, shoulderTail, swept
+    case crop, tousled, spiky, shoulderTail, swept, slicked
     var label: String {
         switch self {
         case .original: "Long and Messy"
@@ -30,16 +30,17 @@ enum Hair: String, Choice {
         case .spiky: "Short and Spiky"
         case .shoulderTail: "Short with a Thin Tail"
         case .swept: "Swept Up, Pale Streak"
+        case .slicked: "Slicked Back"
         }
     }
     /// Short at the back and sides, so the ears and nape show.
-    var cropped: Bool { [.crop, .tousled, .spiky, .shoulderTail, .swept].contains(self) }
+    var cropped: Bool { [.crop, .tousled, .spiky, .shoulderTail, .swept, .slicked].contains(self) }
     var designed: Bool { [.original, .blazer, .buns, .bob, .ponytail].contains(self) }
     /// Where the tips hang, in the hair's own heights: the chin is at 0.78 and the shoulders near 0.68.
     var tip: Float {
         switch self {
         case .pixie: 0.825
-        case .crop, .tousled, .spiky, .shoulderTail, .swept: 0.846
+        case .crop, .tousled, .spiky, .shoulderTail, .swept, .slicked: 0.846
         case .rounded: 0.795
         case .neatBob, .bob: 0.762
         case .blazer, .curls: 0.725
@@ -63,7 +64,7 @@ enum Hair: String, Choice {
     /// How far a lock swings from side to side on its way down, and how often.
     var wave: (Float, Float) { switch self { case .waves: (0.0085, 2.3); case .curls: (0.0105, 4.2); case .wild: (0.0070, 2.2); case .layered: (0.0030, 1.4); case .wolf: (0.0045, 1.8); default: (0, 0) } }
     var full: Float { switch self { case .curls: 1.13; case .wild: 1.10; case .waves: 1.05; case .rounded: 1.04; default: 1 } }
-    var ownFringe: Fringe { switch self { case .pixie, .rounded, .crop, .spiky: .side; case .neatBob, .hime: .blunt; case .waves, .shoulderTail: .curtain; case .swept: .back; default: .wispy } }
+    var ownFringe: Fringe { switch self { case .pixie, .rounded, .crop, .spiky: .side; case .neatBob, .hime: .blunt; case .waves, .shoulderTail: .curtain; case .swept, .slicked: .back; default: .wispy } }
 }
 enum Fringe: String, Choice { case original, blunt, short, wispy, curtain, side, back
     var label: String {
@@ -128,6 +129,8 @@ extension Body {
     private var dark: V3 { tint.hairDark }
 
     func buildSalon() {
+        // Slicked back it is all one piece, unless a fringe or a tie was picked for it.
+        if style.hair == .slicked && style.tie == .original && [.original, .back].contains(style.fringe) { slickedBack(); flecks(); if style.tufts { tufts() }; return }
         fringe()
         let tie = style.tie
         if tie == .original || tie.half { looseHair() } else { framing(style.hair.tip > 0.76 ? 800 : 728); combed([-1, 1]); combedSides(both: true) }

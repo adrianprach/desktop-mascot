@@ -299,7 +299,7 @@ final class Body: Being {
     func hipLine(_ y: Float) -> Float { man ? 1 : 1 + 0.13 * smooth(0.590, 0.520, y) * smooth(0.350, 0.475, y) }
     /// Jackets, cardigans and vests are drawn long on the sheet. She wears them hip length and closer in, so the skirt shows and nothing hangs like a sack.
     /// Coats and the dress keep their length.
-    var hem: Float { style.top.length ?? (style.top.coat ? 0.62 : man ? 0.46 : 0.40) }
+    var hem: Float { style.top.length ?? (style.top == .suit ? 0.76 : style.top.coat ? 0.62 : man ? 0.46 : 0.40) }
     private func fitted(_ p: V3) -> V3 {
         guard style.top.longTop else {
             // Short tops end at a high waist, where the skirt begins.
@@ -507,9 +507,16 @@ final class Body: Being {
                 attach(stack([(0.060, 0.0190, 0.022, 0.022), (0.067, 0.0225, 0.026, 0.025), (0.073, 0.0200, 0.023, 0.022)], x: x, z: -0.008, color: tint.shoe * 0.84), to: c, plain, fine)
                 continue
             }
+            if style.shoes == .oxfords {
+                // A toe cap, and laces up the front.
+                attach(strand([-0.92, -0.5, 0, 0.5, 0.92].map { over($0, 0.056 - 0.004 * abs($0), 0.0008) }, [(0.0014, 0.0011), (0.0014, 0.0011)], color: Body.ink, steps: 30, out: up), to: c, plain, nil)
+                for z in [Float(0.004), 0.013, 0.022, 0.031] { crease([-0.26, -0.09, 0.09, 0.26].map { over($0, z, 0.0022) }, 0.0019, tint.shoe * 1.7, to: c, out: up) }
+                for e in [Float(-1), 1] { crease([over(e * 0.34, -0.006, 0.0010), over(e * 0.36, 0.014, 0.0010), over(e * 0.26, 0.038, 0.0010), over(0, 0.042, 0.0010)], 0.0012, Body.ink, to: c, out: up) }
+            } else {
             attach(strand([-0.98, -0.62, -0.3, 0, 0.3, 0.62, 0.98].map { over($0, 0.022, 0.0010) }, [(0.0075, 0.0024), (0.0075, 0.0024)], color: tint.shoe * 0.68, steps: 30, out: up), to: c, plain, fine)
             let seam: [V3] = [over(-0.66, 0.034, 0.0008), over(-0.60, 0.050, 0.0008), over(-0.42, 0.064, 0.0008), over(0, 0.069, 0.0008), over(0.42, 0.064, 0.0008), over(0.60, 0.050, 0.0008), over(0.66, 0.034, 0.0008)]
             attach(strand(seam, [(0.0014, 0.0011), (0.0014, 0.0011)], color: Body.ink, steps: 30, out: up), to: c, plain, nil)
+            }
             if style.bottom != .trousers { bootShaft(s, x, b, 0.82) }
             if style.shoes == .boots && style.bottom != .trousers {
                 // A soft shaft up to the calf, with a stitched top edge.
@@ -522,7 +529,7 @@ final class Body: Being {
             for (u0, z0, u1, z1, w) in [(-0.44, 0.0725, -0.10, 0.0775, 0.0018), (0.10, 0.0775, 0.24, 0.0765, 0.0013), (-0.34, 0.050, -0.16, 0.056, 0.0014), (s * 0.80, -0.022, s * 0.80, 0.006, 0.0016)] as [(Float, Float, Float, Float, Float)] {
                 crease((0..<4).map { k in let f = Float(k) / 3; return over(mix(u0, u1, f), mix(z0, z1, f), 0.0010) }, w, shine, to: c, out: { p in V3((p.x - x) * 1.2, 0.02, 0.02) })
             }
-            crease([over(-0.36, 0.022, 0.0034), over(-0.26, 0.022, 0.0036), over(-0.16, 0.022, 0.0036), over(-0.08, 0.022, 0.0034)], 0.0014, tint.shoe * 1.6, to: c, out: up)
+            if style.shoes != .oxfords { crease([over(-0.36, 0.022, 0.0034), over(-0.26, 0.022, 0.0036), over(-0.16, 0.022, 0.0036), over(-0.08, 0.022, 0.0034)], 0.0014, tint.shoe * 1.6, to: c, out: up) }
             // Collar around the ankle.
             attach(stack([(0.064, 0.0190, 0.022, 0.022), (0.069, 0.0208, 0.024, 0.024), (0.073, 0.0190, 0.022, 0.022)], x: x, z: -0.008, color: tint.shoe * 0.84), to: c, plain, fine)
         }
@@ -728,11 +735,13 @@ final class Body: Being {
             joint(girdle, V3(s * 0.022, 0.700, -0.002), chest)
             joint(a, shoulder, girdle); joint(b, elbow, a); joint(c, wrist, b)
             let out: (V3) -> V3 = { _ in V3(0, 0, 1) }
+            let around = style.top.shortSleeves ? 28 : style.topPattern.round(28, 140)
             let upper = [shoulder + V3(-s * 0.012, 0.018, 0), shoulder + V3(s * 0.010, -0.02, 0), elbow, elbow + V3(s * 0.004, -0.022, 0)]
             let puff = style.top.puff, short = style.top.shortSleeves, sleeveColour = short ? Body.skin : tint.top
             func dyed(_ m: Mesh, _ middle: [V3]) -> Mesh {
                 if style.top == .slipped { var m = m; for i in m.points.indices where m.points[i].y > 0.640 { m.colors[i] = Body.jacket }; return m }   // the coat has slid down to here
                 guard style.topPattern != .plain, m.colors[0] != Body.skin, style.top != .vest, style.top != .pinafore else { return m }
+                if style.topPattern == .pinstripes { return lined(m, around, 14) }
                 var m = m; for i in m.points.indices { let p = m.points[i], c = curve(middle, 0.5); m.colors[i] = style.topPattern.on(m.colors[i], atan2(p.x - c.x, p.z) * 0.032, p.y * 1.02) }; return m
             }
             let upperSize: [(Float, Float)] = short ? [(0.012, 0.018), (0.027, 0.030), (0.0218, 0.0236), (0.012, 0.014)] : [(0.012, 0.018), (0.031, 0.035), (0.0275 * puff, 0.031 * puff), (0.012, 0.014)]
@@ -746,8 +755,8 @@ final class Body: Being {
                 arm.ink = arm.points.map { smooth(0.474, 0.494, $0.y) }
                 attach(shaded(arm) { _ in 0.98 }, to: a, plain, line)
             } else {
-            attach(shaded(dyed(strand(upper, upperSize, color: sleeveColour, steps: 40, segments: 28, out: out), upper), short ? { _ in 0.98 } : bend), to: a, plain, line)
-            attach(shaded(dyed(strand(lower, lowerSize, color: sleeveColour, steps: 32, segments: 28, out: out), lower)) { p in short ? 0.98 : (1 - 0.14 * smooth(0.508, 0.485, p.y)) * bend(p) }, to: b, plain, line)
+            attach(shaded(dyed(strand(upper, upperSize, color: sleeveColour, steps: 40, segments: around, out: out), upper), short ? { _ in 0.98 } : bend), to: a, plain, line)
+            attach(shaded(dyed(strand(lower, lowerSize, color: sleeveColour, steps: 32, segments: around, out: out), lower)) { p in short ? 0.98 : (1 - 0.14 * smooth(0.508, 0.485, p.y)) * bend(p) }, to: b, plain, line)
             }
             /// Creases on a sleeve, from (distance along, angle around) pairs. Angle 0 points outward and a quarter turn is the front.
             func sleeve(_ path: [V3], _ size: [(Float, Float)], _ from: (Float, Float), _ to: (Float, Float), _ width: Float, _ node: SCNNode) {
@@ -772,8 +781,8 @@ final class Body: Being {
             for f in [(0.30, 2.6, 0.38, 1.3, 0.0016), (0.40, 0.3, 0.34, 1.2, 0.0013), (0.75, 0.9, 0.60, 0.7, 0.0015), (0.75, 1.7, 0.62, 1.9, 0.0016), (0.75, 2.5, 0.64, 2.4, 0.0013), (0.75, 0.1, 0.63, -0.1, 0.0014), (0.75, 4.2, 0.62, 4.0, 0.0015), (0.75, 5.1, 0.63, 5.3, 0.0014), (0.32, 3.8, 0.38, 4.9, 0.0014)] as [(Float, Float, Float, Float, Float)] {
                 sleeve(lower, lowerSize, (f.0, f.1), (f.2, f.3), f.4, b)
             }
-            let cuff = man ? stack([(0.452, 0.020, 0.022, 0.022), (0.454, 0.0246, 0.0275, 0.0275), (0.485, 0.0250, 0.0280, 0.0280), (0.488, 0.019, 0.021, 0.021)], x: wrist.x, z: wrist.z, color: tint.cuff) : stack([(0.454, 0.017, 0.019, 0.019), (0.456, 0.0212, 0.024, 0.024), (0.485, 0.0222, 0.025, 0.025), (0.488, 0.017, 0.019, 0.019)], x: wrist.x, z: wrist.z, color: tint.cuff)
-            if !short { attach(cuff, to: b, plain, line) }
+            let cuff = man ? stack([(0.452, 0.020, 0.022, 0.022), (0.454, 0.0246, 0.0275, 0.0275), (0.485, 0.0250, 0.0280, 0.0280), (0.488, 0.019, 0.021, 0.021)], x: wrist.x, z: wrist.z, color: tint.cuff, segments: around) : stack([(0.454, 0.017, 0.019, 0.019), (0.456, 0.0212, 0.024, 0.024), (0.485, 0.0222, 0.025, 0.025), (0.488, 0.017, 0.019, 0.019)], x: wrist.x, z: wrist.z, color: tint.cuff, segments: around)
+            if !short { attach(style.top == .suit ? dyed(cuff, [wrist, wrist]) : cuff, to: b, plain, line) }
             }
             if style.top == .track {
                 for (path, size, node, r) in [(upper, upperSize, a, (Float(0.24), Float(0.66))), (lower, lowerSize, b, (0.25, 0.72))] {

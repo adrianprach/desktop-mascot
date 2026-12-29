@@ -242,11 +242,11 @@ func until(_ mode: Mode, _ most: Int = 400) { for _ in 0..<most where m.mode != 
 let bones = f.stage.body
 need(m.climb(), "finds a window"); until(.hang); need(m.mode == .hang, "jumps up and hangs from it"); run(0.8)
 need(abs(CGFloat(bones.hand[0].simdWorldPosition.y) * 280 + m.feet.y - wide.frame.maxY) < 25, "her hands are on its edge"); snap("Hang")
-// All the way up her hands stay where they took hold, and then her hips settle on the edge without a jump.
+// All the way up her hands stay where they took hold, and then her hips settle on the edge without a jump. The little give in her grip grows with her height.
 var slip: [SIMD2<Float>] = [], hipRise: [Float] = []
 func edgeUp(_ n: SCNNode) -> Float { n.simdWorldPosition.y * 280 + Float(m.feet.y - wide.frame.maxY) }
 while m.mode == .hang { slip.append(SIMD2(bones.hand[0].simdWorldPosition.x, bones.hand[1].simdWorldPosition.x) * 280); hipRise.append(edgeUp(bones.hips)); if abs(edgeUp(bones.hand[0])) > 16 || abs(edgeUp(bones.hand[1])) > 16 { slip.append(SIMD2(999, 999)) }; run(1.01 / 60) }
-need((0..<2).allSatisfy { i in slip.map { $0[i] }.max()! - slip.map { $0[i] }.min()! < 8 }, "her hands do not slide or let go as she pulls herself up")
+need((0..<2).allSatisfy { i in slip.map { $0[i] }.max()! - slip.map { $0[i] }.min()! < 8 * bones.style.height.scale }, "her hands do not slide or let go as she pulls herself up")
 for _ in 0..<90 { hipRise.append(edgeUp(bones.hips)); run(1.01 / 60) }
 need(zip(hipRise, hipRise.dropFirst()).allSatisfy { abs($1 - $0) < 9 } && hipRise.max()! < 40, "goes from hanging to sitting in one movement")
 until(.ledge); run(2.5); need(m.mode == .ledge && m.seated && chair.isHidden && abs(m.feet.y + m.rest - wide.frame.maxY) < 2, "sits down on the edge without a chair"); snap("Ledge")

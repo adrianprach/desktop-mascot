@@ -24,7 +24,7 @@ enum Face {
         let ink = color(38, 28, 28), form = style.eyes.form, (iris, rim) = style.eyeColour.tones, lifted = style.brows.lift
         g.setFillColor(color(236, 220, 208)); g.fill(CGRect(x: -0.1, y: 0.75, width: 0.2, height: 0.2))
         // Shade cast by the fringe.
-        let cast = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: [color(196, 160, 154, 0.55), color(196, 160, 154, 0)] as CFArray, locations: [0, 1])!
+        let cast = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: [color(196, 160, 154, style.hair == .slicked ? 0.12 : 0.55), color(196, 160, 154, 0)] as CFArray, locations: [0, 1])!
         g.drawLinearGradient(cast, start: CGPoint(x: 0, y: 0.902), end: CGPoint(x: 0, y: 0.872), options: [.drawsBeforeStartLocation])
         g.setLineCap(.round); g.setLineJoin(.round)
         func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
@@ -103,8 +103,16 @@ enum Face {
             }
             // Level brows, easing down at the outer end.
             let lift = (man ? 0.8765 : 0.8895) + e.wide * 0.004
+            if style.brows == .furrowed {
+                // Drawn together and down, with a crease between them.
+                let thick: CGFloat = man ? 0.0050 : 0.0016
+                brush(at(-0.0225, lift - 0.0058), at(0.004, lift + 0.0030), at(0.0240, lift + 0.0034), thick, man ? color(48, 36, 36) : color(74, 62, 58))
+                brush(at(-0.0375, lift + 0.0030), at(-0.0362, lift - 0.0010), at(-0.0380, lift - 0.0052), 0.0005, color(150, 108, 98, 0.9))
+                continue
+            }
             brush(at(-0.018, lift + 0.0006 + lifted), at(0.002, lift + 0.0040 + lifted * 0.5), at(0.022, lift + (man ? 0.0002 : -0.0022)), man ? 0.0036 : 0.0011, man ? color(64, 46, 40) : color(74, 62, 58))
         }
+        if man && style.brows == .furrowed { for s in [CGFloat(-1), 1] { brush(P(s * 0.0560, 0.8230), P(s * 0.0500, 0.8130), P(s * 0.0455, 0.8060), 0.0005, color(170, 122, 108, 0.5)) } }   // hollow cheeks
         if man { line(P(-0.0010, 0.8330), P(-0.0050, 0.8215), P(-0.0014, 0.8180), 0.0022, color(196, 150, 138, 0.5)) } else { line(P(-0.0012, 0.8245), P(-0.0040, 0.8205), P(-0.0014, 0.8185), 0.0016, color(196, 150, 138, 0.5)) }
         brush(P(-0.0012, 0.8205), P(-0.0026, 0.8180), P(-0.0002, 0.8160), 0.0008, color(84, 58, 54))
         // The mouth sits a little higher and smaller, to suit the short chin.

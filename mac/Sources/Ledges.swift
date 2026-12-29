@@ -73,6 +73,7 @@ extension Look {
         case .sora: ["A splendid view."]
         case .zephyr: ["All this... is mine."]
         case .kaelen: ["Good spot for a stakeout."]
+        case .damian: ["The corner office. Finally."]
         case .bram: ["Best tree I ever climbed."]
         }
     }

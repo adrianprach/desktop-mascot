@@ -25,6 +25,11 @@ extension Body {
 
     // MARK: Pieces
 
+    /// Where the hair starts, from the forehead (turn 0) over the ear down to the nape.
+    func hairline(_ p: V3) -> Float {
+        let turn = abs(atan2(p.x, p.z)), high: Float = style.hair == .slicked ? 0.012 * smooth(0, 0.55, turn) * smooth(1.10, 0.80, turn) : 0   // higher at the temples
+        return 0.925 + high - 0.058 * smooth(0.95, 1.35, turn) - 0.056 * smooth(1.97, 2.08, turn) - (style.hair.cropped ? 0.016 : 0.030) * smooth(2.10, 2.75, turn)
+    }
     private func buildCap() {
         let c = Body.skull, front = skullFront
         // Skull cap, open at the face.
@@ -35,11 +40,6 @@ extension Body {
             rings.append(Ring(c: c + V3(0, -cos(a) * skullHeight, 0), side: V3(1, 0, 0), out: V3(0, 0, 1), w: 0.109 * s, front: front * s, back: skullBack * s, color: tint.hair))
         }
         var cap = skinRings(rings, segments: neat ? 240 : 96)
-        /// Where the hair starts, from the forehead (turn 0) over the ear down to the nape.
-        func hairline(_ p: V3) -> Float {
-            let turn = abs(atan2(p.x, p.z))
-            return 0.925 - 0.058 * smooth(0.95, 1.35, turn) - 0.056 * smooth(1.97, 2.08, turn) - (style.hair.cropped ? 0.016 : 0.030) * smooth(2.10, 2.75, turn)
-        }
         func open(_ p: V3) -> Bool { neat ? p.y < hairline(p) : p.y < 0.79 || (p.z > 0.058 && p.y < 0.925) || (p.z > -0.034 && p.y < (p.z > 0.006 ? 0.872 : 0.858)) }
         let all = cap.tris
         cap.tris = []

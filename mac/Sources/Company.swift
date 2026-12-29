@@ -117,6 +117,8 @@ extension Look {
             morning: ["The sun. We meet again."], night: ["My hour. Not yours. Sleep."], back: ["The chosen one returns!"], battery: ["Its power fades. The charger!"], charged: ["Unlimited... well. Some power."])
         case .kaelen: Notes(timer: ["Clock's ticking. Always is."], ring: ["Time's up, kid.", "That's the bell."], focus: ["Eyes down. I'll watch the door."], rest: ["Take five. Stretch those knees."], again: ["Back on the case."],
             morning: ["Morning. Allegedly."], night: ["Nothing good happens this late. Bed."], back: ["Knew you'd show."], battery: ["Running on fumes. Like me."], charged: ["Good as new. Lucky machine."])
+        case .damian: Notes(timer: ["Noted. You have my full attention."], ring: ["Time. Next item.", "That's time. Good."], focus: ["Phones away. We begin."], rest: ["Break. A real one. Stand up."], again: ["Back to the table."],
+            morning: ["Good morning. Have you eaten?"], night: ["It's late. The work will keep. Go."], back: ["You're back. We held your seat."], battery: ["Your battery is low. Handle it."], charged: ["Good. Handled."])
         case .bram: Notes(timer: ["I'll hold the clock. Big paws."], ring: ["It's time! I think.", "The clock did its thing."], focus: ["You do yours. I have a book."], rest: ["Stretch like a bear. Like this."], again: ["Back to our page."],
             morning: ["Morning. The dew was good today."], night: ["Even the owls say it's late."], back: ["You're back! The moss missed you."], battery: ["Your machine wants its honey."], charged: ["Mm. Full belly."])
         }

@@ -14,7 +14,7 @@ The welcome window lets you choose the first time you open the app, and you can 
 
 ![The welcome window three times: the women with Noa waving, the men with Rei waving, and Bram the bear waving](docs/welcome.png)
 
-There are twelve. The women are drowsy **Noa**, cool **Remy**, cosy **Plum**, lively **Juno**, strict **Tess**, cheeky **Pip** and smug **Mira**. The men are quiet **Rei**, unbothered **Sora**, dramatic **Zephyr** and cynical **Kaelen**. The first companion is **Bram**, a gentle bear cub with moss on his head and back. Each has their own lines, way of standing and walk.
+There are thirteen on the Mac and twelve on Windows. The women are drowsy **Noa**, cool **Remy**, cosy **Plum**, lively **Juno**, strict **Tess**, cheeky **Pip** and smug **Mira**. The men are quiet **Rei**, unbothered **Sora**, dramatic **Zephyr**, cynical **Kaelen** and, only on the Mac so far, stern **Damian** in his pinstripe suit. The first companion is **Bram**, a gentle bear cub with moss on his head and back. Each has their own lines, way of standing and walk.
 
 ## What they can do
 
