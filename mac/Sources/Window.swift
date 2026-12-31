@@ -28,7 +28,8 @@ enum Grasp { case open, closed }
 final class Floater {
     let stage: Stage
     let mascot: Mascot
-    let panel: FreePanel, view: TouchView, overlay: Overlay
+    let panel: FreePanel, view: TouchView, overlay: Overlay, ghost = Ghost(), stunts = Stunts()
+    private var pressing: CGPoint?   // the button she was last sent to
     var pointer: () -> CGPoint = { NSEvent.mouseLocation }
     /// Told on every frame, because macOS lets the app in front change the pointer back at any time.
     var onGrasp: (Grasp?) -> Void = { _ in }
@@ -65,6 +66,13 @@ final class Floater {
         content.addSubview(view); content.addSubview(overlay)
         mascot.onSay = { [unowned self] in overlay.say($0) }
         mascot.onPat = { [unowned self] in overlay.stars(at: headTop) }
+        // A few stars where her finger lands.
+        mascot.onPoke = { [unowned self] in
+            guard let p = mascot.aim?.spot else { return }
+            ghost.go(pressed: true)
+            overlay.stars(at: CGPoint(x: p.x - mascot.feet.x + panel.frame.width / 2, y: p.y - mascot.feet.y + floorGap))
+        }
+        mascot.onKick = { [unowned self] in overlay.stars(at: CGPoint(x: panel.frame.width / 2 - CGFloat(mascot.aim?.facing ?? 0) * mascot.height * 0.2, y: floorGap + mascot.height * 0.2)) }
         resize(height)
     }
     private var floorGap: CGFloat { mascot.height * 0.08 }
@@ -90,6 +98,12 @@ final class Floater {
         let p = pointer()
         let spot = mascot.mode == .held ? p : mascot.feet, area = areaFor(spot), screen = screenFor(spot)
         mascot.tick(dt, pointer: p, area: area)
+        stunts.show(steps: mascot.stairs, ball: mascot.ball, height: mascot.height)
+        let gone = mascot.aim.flatMap { $0.early ? nil : $0 }   // no ghost while the window is still there
+        if gone?.spot != pressing {
+            pressing = gone?.spot
+            if let a = gone { ghost.show(at: a.spot, minimise: a.minimise) } else { ghost.go(pressed: false) }
+        }
         let origin = CGPoint(x: (mascot.feet.x - panel.frame.width / 2).rounded(), y: (mascot.feet.y - floorGap).rounded())
         // The window stays on one screen and she slides inside it instead. Across two screens it would be passed back and forth between them,
         // redrawn sharper or softer each time, which shows as a flicker.

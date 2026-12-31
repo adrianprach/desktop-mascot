@@ -6,6 +6,7 @@ final class App: NSObject, NSApplicationDelegate {
     private var status: NSStatusItem!
     private var timer: Timer?
     private let lookout = Lookout(), sites = SiteReader(), spotter = Spotter()
+    private lazy var buttons = ButtonWatch(near: { [unowned self] in floater.mascot.shut(at: $0, minimise: $1, early: true) }, pressed: { [unowned self] in floater.mascot.shut(at: $0, minimise: $1) })
     private var last = CACurrentMediaTime()
     private let store = UserDefaults.standard
     private lazy var closet = Closet(store)
@@ -62,6 +63,7 @@ final class App: NSObject, NSApplicationDelegate {
         let m = floater.mascot
         if m.height != preferences.height { floater.resize(preferences.height) }
         m.chatty = preferences.chatty; m.senses = preferences.notices ? Senses.read : nil; m.sight = preferences.activities ? lookout.glance : nil
+        buttons.on = preferences.activities
         if preferences.nudges != (m.feed != nil) { sites.reset(); m.feed = preferences.nudges ? sites.glance : nil }
         if preferences.climbs != (m.panes != nil) { m.panes = preferences.climbs ? spotter.glance : nil }
         m.focusLength = Double(preferences.focus) * 60; m.restLength = Double(preferences.rest) * 60

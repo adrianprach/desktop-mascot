@@ -29,7 +29,7 @@ extension Gender {
     func does(_ m: Mode) -> Bool { self != .companion || ![.think, .hips, .behind].contains(m) }
 }
 
-enum Mode: String { case idle, walk, held, fall, wave, stretch, spin, sulk, sleep, sit, chair, yawn, dance, routine, bow, think, hips, behind, own, habit, leap, hang, ledge }
+enum Mode: String { case idle, walk, held, fall, wave, stretch, spin, sulk, sleep, sit, chair, yawn, dance, routine, bow, think, hips, behind, own, habit, leap, hang, ledge, dash, poke }
 
 /// What she is doing and where: the deciding, the same for everyone. How a person looks doing it is worked out here too; a companion is told the `Moment` and does its own.
 /// Positions are screen points; other lengths and speeds are in body heights.
@@ -70,12 +70,23 @@ final class Mascot {
     var panes: ((Int?) -> [Pane])? { didSet { if panes == nil && aloft { comeDown() } } }
     /// The window she is on or on her way to, how far along its edge, and the height of that edge.
     var grip: (id: Int, x: CGFloat, y: CGFloat)?
+    /// The button she is running to or pressing, and what to do as she touches it.
+    private(set) var aim: Poke?
+    /// The ways she may choose from, and the last one, so it is not the same twice running.
+    var tricks = Poke.Trick.allCases, lastTrick: Poke.Trick?
+    /// The ball while she has it or it flies, and the steps she is on.
+    private(set) var ball: (at: CGPoint, turn: CGFloat, seen: CGFloat)?
+    var stairs: [(at: CGPoint, out: CGFloat)] { mode == .poke ? aim?.stairs(time) ?? [] : [] }
+    /// The last button she pressed before you did, so she does not come back for it.
+    var eager: (spot: CGPoint, at: Date)?
+    var onPoke: () -> Void = {}, onKick: () -> Void = {}
     private var lag: CGFloat = 0, vaults = false, hold: Float = 0   // up from hanging, and how firmly her hands are on the edge
     private var wantsUp = false, dropped = false, hopped = false, later: (() -> Void)?
     private var phonesOn: Float = 0
     private var senseIn: Float = 7, peek: Float = 0   // and how far she has lowered her newspaper to look at you
 
-    private var clock: Float = 0, time: Float = 0, quiet: Float = 0, stride: Float = 0
+    private(set) var time: Float = 0
+    private var clock: Float = 0, quiet: Float = 0, stride: Float = 0
     private var nextMove: Float = 4, nextLine: Float = 90, blink: Float = 2, talk: Float = 0
     private var happy: Float = 0, surprise: Float = 0, crouch: Float = 0, spin: Float = 0
     private(set) var seated = false
@@ -101,6 +112,7 @@ final class Mascot {
     private func enter(_ m: Mode) {
         next = nil
         if ![.walk, .leap, .hang, .ledge].contains(m) { grip = nil }
+        if ![.dash, .poke].contains(m) { aim = nil }
         if m == .ledge { onChair = true; restFor = .random(in: 40...100); if !aloft { side = pointer.x < feet.x ? -1 : 1 }; vaults = mode == .hang; lag = feet.y - (grip?.y ?? feet.y) }
         if m == .leap { side = pointer.x < feet.x ? -1 : 1 }   // the way she will turn once she is up
         // Neither a yawn nor nodding off makes her get up.
@@ -222,6 +234,32 @@ final class Mascot {
         enter(.routine)
     }
     func walk(to x: CGFloat) { goal = x; grip = nil; enter(.walk) }
+    /// Run to a button and press it.
+    func dash(to spot: CGPoint, minimise: Bool = false, early: Bool = false) {
+        func way(_ t: Poke.Trick) -> Poke? { Poke(t, spot, from: feet.x, arm: stage.being.arm, height: height, area: area) }
+        // On her way already, she keeps to what she had in mind.
+        let ways = (aim.map { [$0.trick] } ?? []) + tricks.filter { $0 != lastTrick }.shuffled() + tricks + [.flip]
+        guard var p = ways.lazy.compactMap(way).first else { return }
+        lastTrick = p.trick
+        quiet = 0; p.minimise = minimise; p.early = early; aim = p; goal = p.launch; enter(.dash)
+    }
+    /// You clicked while she was on her way. Still running, she can aim for the very spot.
+    func sure(at spot: CGPoint, minimise: Bool) {
+        if mode == .dash { dash(to: spot, minimise: minimise) } else { aim?.minimise = minimise; aim?.early = false }
+    }
+    private var touch: Float { aim?.touch ?? 0 }
+    /// Where her press has got to: from the crouch to her finger on the button.
+    private var move: (feet: CGPoint, facing: Float, flip: Float, stage: Poke.Stage)? { mode == .poke ? aim?.at(time) : nil }
+    /// Where the hand nearer to you is on screen.
+    private var hand: CGPoint {
+        let i = (aim?.facing ?? 1) > 0 ? 0 : 1, p: V3
+        if let c = stage.companion { p = c.joints[i == 0 ? "pawL" : "pawR"]!.simdWorldPosition } else {
+            let b = stage.body, h = b.hand[i].simdWorldPosition; p = h + simd_normalize(h - b.foreArm[i].simdWorldPosition) * 0.09 * b.size
+        }
+        return CGPoint(x: feet.x + CGFloat(p.x) * height, y: feet.y + CGFloat(p.y) * height)
+    }
+    /// How far round a flip she is.
+    var flip: Float { move?.flip ?? 0 }
 
     /// Into the nearest corner, and down on the floor out of the way.
     private func tuck() {
@@ -271,11 +309,12 @@ final class Mascot {
         if senseIn <= 0 { senseIn = 5; if let s = senses?() { notice(s) }; if sight != nil { attend() }; if let f = feed?() { mind(f) } }
         move(dt); watch(); pace(dt)
         animate(dt)
+        let holding = hand; ball = mode == .poke ? aim?.ball(time, hand: holding) : nil
     }
 
     private func move(_ dt: Float) {
         let h = height
-        let air = mode == .held || mode == .fall || aloft
+        let air = mode == .held || mode == .fall || mode == .poke || aloft
         if !air {
             // The floor moves when the Dock or display changes.
             if feet.y > area.minY + 1 { fall = 0; enter(.fall) } else { feet.y = area.minY }
@@ -295,6 +334,18 @@ final class Mascot {
         case .walk:
             let gap = goal - feet.x, step = CGFloat(gait.speed * dt) * h
             if abs(gap) <= step { feet.x = goal; enter(grip == nil ? .idle : .leap) } else { feet.x += gap > 0 ? step : -step }
+        case .dash:
+            guard seat == 0 else { return }   // up from the chair first
+            let gap = goal - feet.x, step = CGFloat(max(2.8, gait.speed * 8) * dt) * h
+            if abs(gap) <= step { feet.x = goal; enter(.poke) } else { feet.x += gap > 0 ? step : -step }
+        case .poke:
+            guard let a = aim else { enter(.idle); return }
+            let now = a.at(time), was = a.at(max(0, time - dt))
+            feet = now.feet
+            if now.stage == .crouch { crouch = max(crouch, 0.6 * smooth(0, Poke.wind, time)) }
+            if now.stage == .kick && was.stage != .kick { onKick() }
+            if time >= touch && time - dt < touch { if a.early { eager = (a.spot, self.now()) }; onPoke(); if !a.early && talk <= 0 && Int.random(in: 0..<3) == 0 { say(nature.shutting) } }
+            if time > touch + a.after { if a.jump > 0 { fall = 0; hopped = true; dropped = false; enter(.fall) } else { enter(.idle) } }
         case .held:
             let k = CGFloat(1 - exp(-18 * dt))
             feet.x += (pointer.x - feet.x) * k
@@ -498,6 +549,47 @@ final class Mascot {
             case .ponytail: t.elbow = SIMD2(repeating: 0.14); t.lean = 0; t.twist = s * 0.03; t.headPitch = 0; t.armSwing *= 1.1   // marching
             }
             k = 1 - exp(-16 * dt)
+        case .dash:
+            // Leaning into it, elbows bent, heels kicked up behind her.
+            stride += dt * 18
+            let s = sin(stride), c = cos(stride), on: Float = seat == 0 ? 1 : 0
+            t.yaw = (goal > feet.x ? 1.2 : -1.2) * on
+            t.thigh = (SIMD2(-s, s) * 0.72 - 0.12) * on; t.knee = SIMD2(0.25 + 1.15 * max(0, c), 0.25 + 1.15 * max(0, -c)) * on
+            t.armSwing = (SIMD2(s, -s) * 0.95 - 0.35) * on; t.elbow = SIMD2(repeating: 1.5 * on); t.curl = SIMD2(repeating: 2.4)
+            t.twist = s * 0.10 * on; t.lean = 0.17 * on; t.headPitch = -0.06; e.smile = 0.4
+            k = 1 - exp(-18 * dt)
+        case .poke:
+            guard let a = aim, let now = move else { break }
+            let i = a.facing > 0 ? 0 : 1, one = i == 0 ? SIMD2<Float>(1, 0) : SIMD2<Float>(0, 1), other = SIMD2<Float>(1, 1) - one
+            t.yaw = now.facing * Poke.yaw; t.lean = 0; t.tilt = 0; e.smile = 0.5
+            switch now.stage {
+            case .crouch: t.armSwing = SIMD2(repeating: -0.8); t.elbow = SIMD2(repeating: 0.4); t.lean = 0.2
+            case .up:   // off one leg, the other knee high, arms thrown up
+                t.armSwing = one * 2.3 + other * 1.1; t.elbow = SIMD2(repeating: 0.5); t.thigh = one * -1.15 + other * 0.45; t.knee = one * 1.35 + other * 0.35; t.lean = 0.08; t.headPitch = -0.2
+            case .kick:   // both feet against it, knees bent to push off
+                t.armSwing = SIMD2(repeating: 0.9); t.elbow = SIMD2(repeating: 0.9); t.thigh = one * -1.35 + other * -0.95; t.knee = one * 1.0 + other * 1.1; t.lean = 0.15
+            case .slide:   // down on one hip, a leg out in front, a hand trailing on the floor
+                t.thigh = one * -1.45 + other * -1.50; t.knee = one * 2.55 + other * 0.10; t.lean = -0.50; t.headPitch = 0.25
+                t.armSwing = one * -0.9 + other * 0.9; t.armOut = SIMD2(repeating: 0.35); t.elbow = SIMD2(repeating: 0.35); e.smile = 0.8
+            case .hop:   // one leg and then the other
+                let left = Int(time / Poke.hop) % 2 == 0, up = left ? SIMD2<Float>(1, 0) : SIMD2<Float>(0, 1), down = SIMD2<Float>(1, 1) - up
+                t.thigh = up * -1.05 + down * 0.20; t.knee = up * 1.25 + down * 0.35; t.armSwing = down * 1.0 - up * 0.7; t.elbow = SIMD2(repeating: 0.9); t.lean = 0.10; e.smile = 0.8
+            case .windup:   // up behind her head, weight on the back foot
+                t.armSwing = one * 2.75 + other * 1.3; t.elbow = one * 1.5 + other * 0.2; t.lean = -0.20; t.twist = a.facing * 0.2; t.thigh = other * -0.55; t.knee = other * 0.7; t.headPitch = -0.2
+            case .throwing:
+                let through = smooth(0, 0.14, time - Poke.windup), rest = smooth(0.35, 0.7, time - Poke.windup)
+                t.armSwing = one * mix(mix(2.75, 1.0, through), 0.1, rest) - other * 0.5 * (1 - rest); t.elbow = one * 0.1 + other * 0.4; t.lean = 0.22 * (1 - rest); t.twist = -a.facing * 0.2 * (1 - rest)
+                t.thigh = (one * 0.35 - other * 0.35) * (1 - rest); t.knee = (one * 0.35 + other * 0.2) * (1 - rest); t.headPitch = -0.25; e.smile = 0.6
+            case .flip:   // tucked up small
+                t.armSwing = SIMD2(repeating: 1.0); t.elbow = SIMD2(repeating: 1.1); t.thigh = SIMD2(repeating: -1.45); t.knee = SIMD2(repeating: 2.0); t.lean = 0.45; t.headPitch = 0.3
+            case .press:
+                // The arm nearer to you draws back, then goes out straight behind her index finger.
+                let out = smooth(touch - 0.15, touch - 0.05, time)
+                t.armSwing = one * (a.aim - 0.75 * (1 - out)) + other * -0.55 * out; t.elbow = one * 1.5 * (1 - out) + other * 0.5; t.armOut = other * 0.25; t.point = one; t.curl = one * 3.6 + other
+                if a.jump > 0 { t.thigh = one * 0.15 - other * 0.85; t.knee = one * 0.5 + other * 1.4 }
+                t.headPitch = max(-0.35, min(0.3, (.pi / 2 - a.aim) * 0.4))
+            }
+            k = 1 - exp(-24 * dt)
         case .held:
             let s = sin(clock * 7)
             t.thigh = SIMD2(-0.15 + s * 0.3, -0.15 - s * 0.3); t.knee = SIMD2(0.45 - s * 0.25, 0.45 + s * 0.25)
@@ -755,7 +847,7 @@ final class Mascot {
     }
     /// Sitting down and getting up.
     private func fold(_ dt: Float) {
-        let hurry: Float = mode == .held || mode == .fall ? 3.5 : 1.15
+        let hurry: Float = mode == .held || mode == .fall || mode == .dash ? 3.5 : 1.15
         // Floor or chair is settled while she stands, so changing from one to the other means getting up first.
         if seat == 0 { perch = seated && onChair ? 1 : 0 }
         let settled = seated && perch == (onChair ? 1 : 0), wanted = perch == 1 && (settled || seat > 0.02) && mode != .held && mode != .fall && mode != .ledge
@@ -777,13 +869,13 @@ final class Mascot {
     /// Tell a companion what is going on. Everything about how it looks is up to its own body.
     private func move(_ c: Creature, _ dt: Float) {
         let h = Float(height), speed = dt > 0 ? SIMD2(Float(feet.x - lastFeet.x), Float(feet.y - lastFeet.y)) / h / dt : .zero
-        if mode == .walk { stride += dt * c.gait.steps }
+        if mode == .walk { stride += dt * c.gait.steps } else if mode == .dash { stride += dt * 20 }
         feel(dt); fold(dt); dangle(dt)
         routine = nil; joining = 0; phonesOn = 0
         var e = Expression(), m = Moment()
         m.mode = mode; m.habit = habit; m.time = time; m.clock = clock; m.dt = dt; m.seat = smooth(0, 1, seat); m.raised = perch > 0.5 && mode != .ledge
         m.look = SIMD2(Float(pointer.x - feet.x) / h, Float(pointer.y - feet.y) / h - Float(brow - sunk))
-        m.stride = stride; m.heading = goal > feet.x ? 1 : -1; m.side = side; m.pull = mode == .hang ? pull : 0; m.crouch = crouch; m.spin = spin; m.swing = swing; m.speed = speed; m.happy = happy > 0; m.listening = listening
+        m.stride = stride; m.heading = mode == .poke ? move?.facing ?? 1 : goal > feet.x ? 1 : -1; m.aim = aim?.aim ?? 0; m.touch = touch; m.stage = move?.stage ?? .press; m.flip = flip; m.side = side; m.pull = mode == .hang ? pull : 0; m.crouch = crouch; m.spin = spin; m.swing = swing; m.speed = speed; m.happy = happy > 0; m.listening = listening
         c.act(m, &e); react(&e, dt)
         if happy > 0 || e.happy { e.lid = 0 }
         stage.props.dial = countdown.map { Float($0.left(now()) / $0.length) }; stage.props.now = now()
@@ -818,7 +910,7 @@ final class Mascot {
             lift = (max(drop[0], drop[1]) - 0.29 - 0.055 * tuck) * (mode == .held ? sit : 1)
         }
         // Off the ground it is her hands or her seat that hold her, so moving her legs must not move the rest.
-        if mode == .hang || mode == .ledge || (mode == .leap && time > 0.35) { lift = (0.14 * cos(1.5) + 0.15 - 0.29) * sit }
+        if mode == .hang || mode == .ledge || (mode == .leap && time > 0.35) || (mode == .poke && feet.y > area.minY) { lift = (0.14 * cos(1.5) + 0.15 - 0.29) * sit }
         // On a chair her thighs lie level from the hip itself, which is higher and further forward than where her legs hang under the skirt.
         let onSeat = sit * perch, forward = V3(0, 0.097, 0.108) * onSeat
         lift -= forward.y
@@ -827,11 +919,13 @@ final class Mascot {
         let hang = V3(0, 0.85, 0), swingOnly = simd_quatf(angle: swing, axis: V3(0, 0, 1))
         b.root.simdOrientation = q
         b.root.simdPosition = hang - swingOnly.act(hang) + V3(0, lift, 0) + q.act(V3(0, 0, -Chair.back * onSeat))
+        let over = simd_quatf(angle: flip, axis: V3(1, 0, 0)), middle = V3(0, 0.50, 0)   // a flip goes round her middle
+        if flip != 0 { b.root.simdOrientation = q * over; b.root.simdPosition += q.act(middle - over.act(middle)) }
         if mode == .hang { let from = V3(0, 0.95, 0); b.root.simdPosition += from - simd_quatf(angle: pose.roll, axis: V3(0, 0, 1)).act(from) }   // her hands are what she swings from
         let tilt = pose.tilt * (1 - sit)
         func turned(_ x: Float, _ y: Float, _ z: Float) -> simd_quatf { euler.simdEulerAngles = V3(x, y, z); return euler.simdOrientation }
         var s = Stance()
-        s.place = b.root.simdPosition; s.turn = q
+        s.place = b.root.simdPosition; s.turn = b.root.simdOrientation
         s.hips = turned(0, -pose.twist, tilt)
         // Her back and neck share each bend between two joints.
         let back = turned(pose.lean + crouch * 0.35 + rise * 0.22, pose.twist * 2, -tilt * 1.5), look = turned(pose.headPitch - pose.lean * 0.5, pose.headYaw, pose.headRoll)
@@ -869,7 +963,7 @@ final class Mascot {
             b.clasp(&s, edge: Float((g.y - feet.y) / height) / b.size, up: mode == .hang ? max(0, pull - 1) : mode == .leap ? 0 : lastUp, facing: simd_quatf(angle: yaw, axis: V3(0, 1, 0)), smooth(0, 1, hold))
             if mode == .hang { lastUp = max(0, pull - 1) }
         }
-        b.hold(s, grounded: mode != .held && mode != .fall && !aloft && sit * floor < 0.3)
+        b.hold(s, grounded: mode != .held && mode != .fall && !aloft && !(mode == .poke && feet.y > area.minY) && sit * floor < 0.3)
         b.setFingers(s.fingers)
         b.root.simdPosition *= b.size
         b.setSkirt(skirt, lap: sit * floor, chair: onSeat)

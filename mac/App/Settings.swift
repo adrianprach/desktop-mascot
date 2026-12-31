@@ -45,7 +45,7 @@ struct SettingsView: View {
                         }.tint(.wine)
                         Toggle(isOn: $preferences.activities) {
                             Text("Join in with what I’m doing")
-                            Text("\(words.They) listens to music, watches films and works beside you, and stays out of the way in calls and presentations. Uses only which app is in front, which apps are playing sound, using the microphone or keeping the screen on, and how long you’ve been away. \(words.They) can’t see what’s in them. Nothing is stored or leaves your Mac.")
+                            Text("\(words.They) listens to music, watches films and works beside you, and stays out of the way in calls and presentations. Go to close or minimise a window with its button and \(words.they) runs over to press it too. Uses only which app is in front, which apps are playing sound, using the microphone or keeping the screen on, how long you’ve been away, where your pointer is, where you click and where your windows are. \(words.They) can’t see what’s in them. Nothing is stored or leaves your Mac.")
                         }.tint(.wine)
                         Toggle(isOn: $preferences.nudges) {
                             Text("Nudge me off social media")

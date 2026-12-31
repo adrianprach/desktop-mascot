@@ -14,6 +14,8 @@ protocol Being: AnyObject {
     var headroom: CGFloat { get }
     /// How high the hands or paws hold on to something above.
     func holdsAt(_ pull: Float) -> CGFloat
+    /// For pressing buttons: how high the shoulder is, how far out from the middle, and how far a fingertip or paw reaches from it.
+    var arm: (shoulder: Float, out: Float, long: Float, most: Float) { get }
     /// A new face, colour of eyes, height or nature on the same build.
     func restyle(_ s: Style)
     func show(_ e: Expression)
@@ -29,6 +31,7 @@ struct Moment {
     var stride: Float = 0, heading: Float = 1, side: Float = 1
     var pull: Float = 0, crouch: Float = 0, spin: Float = 0, swing: Float = 0
     var speed = SIMD2<Float>(0, 0)
+    var aim: Float = 0, touch: Float = 0, stage = Poke.Stage.press, flip: Float = 0   // how the arm points at a button, when it gets there, and the moves before that
     var happy = false, listening = false
 }
 
@@ -65,6 +68,7 @@ class Creature: Being {
     var hang: CGFloat { 0.06 * CGFloat(size) }
     var headroom: CGFloat { crown }
     func holdsAt(_ pull: Float) -> CGFloat { 0 }
+    var arm: (shoulder: Float, out: Float, long: Float, most: Float) { (0.45 * size, 0.15 * size, 0.27 * size, 1.75) }
     /// Half its width, for clicks.
     var girth: CGFloat { 0.2 * CGFloat(size) }
     /// How far the head comes down when it sits. Less than nothing on a seat that lifts it.

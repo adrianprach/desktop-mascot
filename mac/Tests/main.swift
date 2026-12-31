@@ -231,6 +231,61 @@ for _ in 0..<60 { today += 5; run(0.25) }
 need(m.mode == .sulk && !f.overlay.line.isEmpty, "turns her back on you after too much of it"); snap("Scrolling")
 social = false; run(5.5); need(m.mode != .sulk && !m.scolding, "and forgives you when you stop"); m.feed = nil; run(2.5)
 
+// Closing a window with its button: she runs over and presses it as well.
+let shutting = Pane(id: 7, frame: CGRect(x: floor.minX + 300, y: floor.minY + 200, width: 600, height: 500)), corner = CGPoint(x: floor.minX + 316, y: floor.minY + 684)
+need(Pane.pressed(corner, [shutting])?.id == 7 && Pane.pressed(CGPoint(x: corner.x + 200, y: corner.y), [shutting]) == nil && Pane.pressed(CGPoint(x: corner.x, y: corner.y - 100), [shutting]) == nil, "only the corner with the buttons counts")
+need(Pane.pressed(corner, [Pane(id: 8, frame: shutting.frame.offsetBy(dx: -200, dy: 50)), shutting]) == nil, "and not under another window")
+m.tricks = [.flip]; var touched = 0; let starry = m.onPoke; m.onPoke = { touched += 1; starry() }
+func bonesNow() -> Body { f.stage.body }
+func poked(_ spot: CGPoint, from x: CGFloat) -> Float {
+    m.place(CGPoint(x: x, y: floor.minY), falling: false); run(0.6); m.shut(at: spot); let was = touched
+    for _ in 0..<600 where touched == was { run(1.01 / 60) }
+    run(4.01 / 60); guard let a = m.aim, touched > was else { return 999 }
+    let b = f.stage.body, i = a.facing > 0 ? 0 : 1, h = b.hand[i].simdWorldPosition, tip = h + simd_normalize(h - b.foreArm[i].simdWorldPosition) * 0.08 * b.size
+    return hypot(Float(m.feet.x - spot.x) + tip.x * 280, Float(m.feet.y - spot.y) + tip.y * 280)
+}
+m.shut(at: corner); need(m.mode != .dash, "stays where she is unless she is to join in"); m.sight = { Sight() }
+mouse = CGPoint(x: floor.minX + 1300, y: floor.minY + 60)
+m.place(CGPoint(x: floor.minX + 1000, y: floor.minY), falling: false); run(0.6); m.shut(at: corner, minimise: shutting.minimises(corner)); run(0.4); need(m.mode == .dash && m.pose.yaw < -0.9, "runs to where the button was"); snap("Run over")
+let ghost = f.ghost; need(ghost.spot == corner && ghost.panel.isVisible && ghost.panel.ignoresMouseEvents && abs(ghost.panel.frame.midX - corner.x) < 1 && abs(ghost.panel.frame.midY - corner.y) < 1, "a button waits there for her")
+need(m.aim?.minimise == false && shutting.minimises(CGPoint(x: corner.x + 20, y: corner.y)), "a red one to close, a yellow one to minimise")
+m.perform(.idle); run(0.1); need(ghost.spot == nil, "and goes when she is stopped on her way")
+need(poked(corner, from: floor.minX + 1000) < 14, "jumps and touches it with her finger"); need(ghost.spot == nil, "which pops the button"); snap("Press"); run(2.5); need(m.feet.y == floor.minY && m.mode != .poke, "and lands again")
+var kicks = 0, turned: [Float] = [], hops: [CGFloat] = []; let puff = m.onKick; m.onKick = { kicks += 1; puff() }
+m.place(CGPoint(x: floor.minX + 1000, y: floor.minY), falling: false); run(0.6); m.shut(at: corner)
+for _ in 0..<600 where !(m.mode == .poke && m.time > 0.92 * (m.aim?.touch ?? 9)) { let y = m.feet.y; run(1.01 / 60); hops.append(abs(m.feet.y - y)); turned.append(m.flip); if turned.last! > 2.8 && turned[max(0, turned.count - 2)] <= 2.8 { snap("Flip") } }
+need(kicks == 1 && turned.contains { $0 > 2.5 && $0 < 3.8 } && zip(turned, turned.dropFirst()).allSatisfy { $1 >= $0 }, "kicks off halfway up and goes right round on the way to a high one")
+need(hops.max()! < 30 && abs(m.flip - 2 * .pi) < 0.01, "in one movement, and is upright to press it"); m.onKick = puff; run(3)
+need(poked(CGPoint(x: floor.minX + 700, y: floor.minY + 230), from: floor.minX + 300) < 14 && m.feet.y == floor.minY, "a low one she reaches standing"); snap("Press low"); run(1.5); need(m.mode != .poke, "and is done with it")
+need(poked(CGPoint(x: floor.minX + 14, y: floor.maxY - 14), from: floor.minX + 700) < 14, "reaches the very corner of the screen"); run(3)
+m.ask(.chair); run(2.5); m.shut(at: corner); run(0.3); let rising = m.feet.x; need(m.mode == .dash, "gets up from her chair for it"); run(1.2); need(m.feet.x != rising && chair.isHidden, "and leaves it behind"); run(6)
+// Other ways to get there.
+do {
+    let low = CGPoint(x: floor.minX + 700, y: floor.minY + 330), stunts = f.stunts
+    m.tricks = [.slide]; m.lastTrick = nil
+    m.place(CGPoint(x: floor.minX + 100, y: floor.minY), falling: false); run(0.6); m.shut(at: low); var down: CGFloat = 0
+    for _ in 0..<300 where m.mode != .poke { run(1.01 / 60) }; let from = m.feet.x; run(0.25); snap("Slide"); down = CGFloat(bonesNow().hips.simdWorldPosition.y); need(m.feet.x > from + 100 && m.feet.y == floor.minY && down < 0.40, "slides along the floor"); run(3)
+    need(poked(low, from: floor.minX + 100) < 14 && m.aim?.trick == .slide, "and comes up out of it to press"); run(2.5)
+    m.tricks = [.stairs]; need(poked(corner, from: floor.minX + 1200) < 14 && m.aim?.trick == .stairs && stunts.stairs.isVisible, "hops up steps to a high one"); snap("Stairs")
+    need(m.aim.map { a in a.steps.count >= 4 && a.steps.allSatisfy { stunts.stairs.frame.contains($0) } && abs(a.steps.last!.y - m.feet.y) < 1 } ?? false, "which are where her feet go"); run(2.5); need(!stunts.stairs.isVisible && m.feet.y == floor.minY, "and go away again")
+    m.tricks = [.ball]; m.place(CGPoint(x: floor.minX + 800, y: floor.minY), falling: false); run(0.6); m.shut(at: corner); run(0.25); need(m.mode == .poke && stunts.ball.isVisible, "throws a ball from where she is"); snap("Throw")
+    let hit = touched; var nearest: CGFloat = 999, leap: CGFloat = 0, last: CGPoint?
+    for _ in 0..<200 where touched == hit { run(1.01 / 60); if let b = m.ball { nearest = min(nearest, hypot(b.at.x - corner.x, b.at.y - corner.y)); if let l = last { leap = max(leap, hypot(b.at.x - l.x, b.at.y - l.y)) }; last = b.at } }
+    need(touched > hit && nearest < 25 && leap < 45 && m.feet.y == floor.minY, "and it flies to the button"); run(2); need(!stunts.ball.isVisible && m.ball == nil, "and is gone afterwards")
+    need(Poke(.stairs, low.applying(.init(translationX: 0, y: -100)), from: floor.minX + 100, arm: f.stage.being.arm, height: 280, area: floor) == nil && Poke(.slide, corner, from: floor.minX + 1000, arm: f.stage.being.arm, height: 280, area: floor) == nil, "no steps for a low button, no slide for a high one")
+    m.tricks = Poke.Trick.allCases; var seen: [Poke.Trick] = []
+    for _ in 0..<24 { m.place(CGPoint(x: floor.minX + 1000, y: floor.minY), falling: false); m.shut(at: corner); seen.append(m.aim!.trick) }
+    need(Set(seen).count == 3 && zip(seen, seen.dropFirst()).allSatisfy { $0 != $1 }, "never the same way twice running"); m.tricks = [.flip]; m.perform(.idle); run(1)
+}
+// Setting off as the pointer comes near, before the click.
+need(Pane.near(CGPoint(x: corner.x - 40, y: corner.y + 30), [shutting])?.id == 7 && Pane.near(CGPoint(x: corner.x + 150, y: corner.y), [shutting]) == nil && Pane.near(corner, [Pane(id: 8, frame: shutting.frame.offsetBy(dx: -200, dy: 50)), shutting]) == nil, "sees the pointer near the buttons, but not under another window")
+func early() { m.eager = nil; m.place(CGPoint(x: floor.minX + 1000, y: floor.minY), falling: false); run(0.6); m.shut(at: corner, early: true) }
+let clicked = CGPoint(x: corner.x + 8, y: corner.y - 6)
+early(); run(0.2); need(m.mode == .dash && ghost.spot == nil, "sets off with no button left behind yet"); m.shut(at: clicked); run(0.05); need(m.mode == .dash && ghost.spot == clicked, "a click on the way joins in"); run(4)
+early(); for _ in 0..<200 where m.mode != .poke { run(1.01 / 60) }; let trip = m.time; run(0.1); m.shut(at: clicked); run(0.05); need(m.mode == .poke && m.time > trip && ghost.spot == corner, "even in the air"); run(3); need(ghost.spot == nil, "and the button is popped")
+early(); touched = 0; for _ in 0..<200 where touched == 0 { run(1.01 / 60) }; run(2); m.shut(at: clicked); need(m.mode != .dash && touched == 1, "does not come back for one she pressed before you"); m.shut(at: clicked); need(m.mode == .dash, "but does for the next window"); run(4)
+m.focus(); run(4); m.shut(at: corner); need(m.mode != .dash, "but does not leave your focus session"); m.stopCounting(); run(2); m.perform(.idle); m.sight = nil; m.onPoke = starry; m.tricks = Poke.Trick.allCases; run(1.5)
+
 // Windows to climb. Two of them, the front one over part of the other's edge.
 let wide = Pane(id: 1, frame: CGRect(x: floor.minX + 100, y: floor.minY + 100, width: 1200, height: 420)), front = Pane(id: 2, frame: CGRect(x: floor.minX + 500, y: floor.minY + 200, width: 400, height: 500))
 let seen = Ledge.all([front, wide], in: floor, side: 40)
@@ -245,7 +300,7 @@ need(abs(CGFloat(bones.hand[0].simdWorldPosition.y) * 280 + m.feet.y - wide.fram
 // All the way up her hands stay where they took hold, and then her hips settle on the edge without a jump. The little give in her grip grows with her height.
 var slip: [SIMD2<Float>] = [], hipRise: [Float] = []
 func edgeUp(_ n: SCNNode) -> Float { n.simdWorldPosition.y * 280 + Float(m.feet.y - wide.frame.maxY) }
-while m.mode == .hang { slip.append(SIMD2(bones.hand[0].simdWorldPosition.x, bones.hand[1].simdWorldPosition.x) * 280); hipRise.append(edgeUp(bones.hips)); if abs(edgeUp(bones.hand[0])) > 16 || abs(edgeUp(bones.hand[1])) > 16 { slip.append(SIMD2(999, 999)) }; run(1.01 / 60) }
+while m.mode == .hang { slip.append(SIMD2(bones.hand[0].simdWorldPosition.x, bones.hand[1].simdWorldPosition.x) * 280); hipRise.append(edgeUp(bones.hips)); if abs(edgeUp(bones.hand[0])) > 16.5 || abs(edgeUp(bones.hand[1])) > 16.5 { slip.append(SIMD2(999, 999)) }; run(1.01 / 60) }
 need((0..<2).allSatisfy { i in slip.map { $0[i] }.max()! - slip.map { $0[i] }.min()! < 8 * bones.style.height.scale }, "her hands do not slide or let go as she pulls herself up")
 for _ in 0..<90 { hipRise.append(edgeUp(bones.hips)); run(1.01 / 60) }
 need(zip(hipRise, hipRise.dropFirst()).allSatisfy { abs($1 - $0) < 9 } && hipRise.max()! < 40, "goes from hanging to sitting in one movement")

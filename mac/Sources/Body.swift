@@ -338,6 +338,7 @@ final class Body: Being {
     var headroom: CGFloat { 0.70 * CGFloat(style.height.scale) }
     /// Where the edge is as she hangs from it, looks over it and leans on it. `clasp` brings her hands there.
     func holdsAt(_ pull: Float) -> CGFloat { CGFloat(mix(mix(1.005, 0.82, min(1, pull)), 0.475, max(0, pull - 1)) * size) }
+    var arm: (shoulder: Float, out: Float, long: Float, most: Float) { (0.728 * size, 0.14 * size, 0.305 * size, 2.2) }
     private var skirtTop = false
     let stretch: Float = 1.17   // of the chest above y 0.545
     func joint(_ node: SCNNode, _ where_: V3, _ parent: SCNNode) {

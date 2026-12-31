@@ -18,6 +18,9 @@ final class Bram: Creature {
     /// The middle of his paws when he hangs, for the edge they hold.
     override func holdsAt(_ pull: Float) -> CGFloat { CGFloat((joints["pawL"]!.simdWorldPosition.y + joints["pawR"]!.simdWorldPosition.y) / 2 - 0.012 * size) }
 
+    override var arm: (shoulder: Float, out: Float, long: Float, most: Float) { (Bram.shoulder.y * size, Bram.shoulder.x * size, Bram.far * size, 1.75) }
+    /// How far he stretches an arm to press something.
+    private static let far: Float = 0.285
     private static let shoulder = V3(0.150, 0.455, 0.010), paw = V3(0.220, 0.290, 0.036)
     private var paws = [V3(-Bram.paw.x, Bram.paw.y, Bram.paw.z), Bram.paw]
     private var place = SIMD4<Float>(repeating: 0)   // turn, roll, lift and how squashed he is
@@ -172,6 +175,29 @@ final class Bram: Creature {
             t.roll = -o * 0.085; t.head = V3(0.03, 0, o * 0.055); t.belly = V3(0.05, s * 0.10, 0); t.lift = 0.010 * abs(o)
             t.swing(0, s * 0.55); t.swing(1, -s * 0.55); t.ears = abs(o) * 0.12
             k = 1 - exp(-18 * m.dt)
+        case .dash:
+            // As fast as a bear cub goes: big rolling steps, arms pumping.
+            let s = sin(m.stride), o = cos(m.stride)
+            t.yaw = m.heading * 1.12; t.leg = SIMD2(-s, s) * 0.65; t.step = SIMD2(max(0, o), max(0, -o)) * 0.040
+            t.roll = -o * 0.10; t.belly = V3(0.14, s * 0.12, 0); t.lift = 0.022 * abs(o); t.swing(0, s * 0.9); t.swing(1, -s * 0.9); t.ears = 0.25
+            k = 1 - exp(-20 * m.dt)
+        case .poke:
+            let i = m.heading > 0 ? 0 : 1, out = smooth(m.touch - 0.15, m.touch - 0.05, time)
+            t.yaw = m.heading * Poke.yaw; t.roll = 0; t.head = V3(max(-0.25, min(0.2, (.pi / 2 - m.aim) * 0.3)), 0, 0); t.squash = 0; t.tail = out; e.smile = 0.8
+            switch m.stage {
+            case .crouch: t.both(V3(0.24, 0.32, -0.02)); t.belly.x = 0.15
+            case .up: t.both(V3(0.225, 0.62, 0.10)); t.leg = i == 0 ? SIMD2(-0.7, 0.4) : SIMD2(0.4, -0.7)
+            case .kick: t.both(V3(0.20, 0.45, 0.20)); t.leg = SIMD2(-0.9, -0.7)
+            case .flip: t.both(Bram.tummy); t.leg = SIMD2(repeating: -0.9); t.belly.x = 0.22; t.head.x = 0.2; t.squash = 0.06; t.ears = 0.3   // a furry ball
+            case .slide: t.leg = SIMD2(repeating: -1.15); t.belly.x = -0.16; t.squash = 0.10; t.both(V3(0.29, 0.44, -0.02)); t.ears = 0.5; e.smile = 1   // on his bottom
+            case .hop: let left = Int(time / Poke.hop) % 2 == 0; t.leg = left ? SIMD2(-0.8, 0.3) : SIMD2(0.3, -0.8); t.both(V3(0.28, 0.42, 0.05)); t.ears = -0.3
+            case .windup: t.put(i, V3(0.20, 0.64, -0.06)); t.put(1 - i, V3(0.20, 0.42, 0.20)); t.belly.x = -0.14
+            case .throwing:
+                let rest = smooth(0.35, 0.7, time - Poke.windup)
+                t.put(i, simd_mix(V3(0.16, 0.46, 0.28), Bram.paw, V3(repeating: rest))); t.put(1 - i, V3(0.25, 0.32, -0.03)); t.belly.x = 0.16 * (1 - rest); t.head.x = -0.12
+            case .press: t.put(i, Bram.shoulder + V3(0, -cos(m.aim), sin(m.aim)) * (0.17 + (Bram.far - 0.17) * out)); t.put(1 - i, V3(0.27, 0.36, -0.03))
+            }
+            k = 1 - exp(-26 * m.dt)
         case .held:
             let s = sin(c * 7)
             t.both(V3(0.285, 0.505 + 0.012 * sin(c * 5), 0.050)); t.leg = SIMD2(-0.25 + s * 0.30, -0.25 - s * 0.30); t.out = SIMD2(repeating: 0.14); t.head.x = 0.12; t.ears = -0.25
@@ -261,6 +287,7 @@ final class Bram: Creature {
         let from = V3(0, 0.66, 0), swinging = simd_quatf(angle: m.swing, axis: V3(0, 0, 1)), turnQ = simd_quatf(angle: place[1], axis: V3(0, 0, 1)) * simd_quatf(angle: place[0] + m.spin, axis: V3(0, 1, 0))
         whole.simdOrientation = swinging * turnQ
         whole.simdPosition = from - swinging.act(from) + V3(0, place[2] + floorLift, 0)
+        if m.flip != 0 { let over = simd_quatf(angle: m.flip, axis: V3(1, 0, 0)), middle = V3(0, 0.42, 0), was = whole.simdOrientation; whole.simdOrientation = was * over; whole.simdPosition += was.act(middle - over.act(middle)) }
         if let s = held["stump"] {
             s.node.isHidden = grow <= 0 || m.mode == .held || m.mode == .fall
             s.node.simdScale = V3(0.55 + 0.45 * grow, max(0.01, grow), 0.55 + 0.45 * grow); s.node.simdOrientation = simd_quatf(angle: m.side * 0.38, axis: V3(0, 1, 0))
