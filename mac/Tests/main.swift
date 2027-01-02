@@ -246,7 +246,7 @@ func poked(_ spot: CGPoint, from x: CGFloat) -> Float {
 }
 m.shut(at: corner); need(m.mode != .dash, "stays where she is unless she is to join in"); m.sight = { Sight() }
 mouse = CGPoint(x: floor.minX + 1300, y: floor.minY + 60)
-m.place(CGPoint(x: floor.minX + 1000, y: floor.minY), falling: false); run(0.6); m.shut(at: corner, minimise: shutting.minimises(corner)); run(0.4); need(m.mode == .dash && m.pose.yaw < -0.9, "runs to where the button was"); snap("Run over")
+m.place(CGPoint(x: floor.minX + 1000, y: floor.minY), falling: false); run(0.6); m.shut(at: corner, minimise: shutting.minimises(corner)); run(0.25); need(m.mode == .dash && m.pose.yaw < -0.9, "runs to where the button was"); snap("Run over")
 let ghost = f.ghost; need(ghost.spot == corner && ghost.panel.isVisible && ghost.panel.ignoresMouseEvents && abs(ghost.panel.frame.midX - corner.x) < 1 && abs(ghost.panel.frame.midY - corner.y) < 1, "a button waits there for her")
 need(m.aim?.minimise == false && shutting.minimises(CGPoint(x: corner.x + 20, y: corner.y)), "a red one to close, a yellow one to minimise")
 m.perform(.idle); run(0.1); need(ghost.spot == nil, "and goes when she is stopped on her way")
@@ -255,7 +255,7 @@ var kicks = 0, turned: [Float] = [], hops: [CGFloat] = []; let puff = m.onKick; 
 m.place(CGPoint(x: floor.minX + 1000, y: floor.minY), falling: false); run(0.6); m.shut(at: corner)
 for _ in 0..<600 where !(m.mode == .poke && m.time > 0.92 * (m.aim?.touch ?? 9)) { let y = m.feet.y; run(1.01 / 60); hops.append(abs(m.feet.y - y)); turned.append(m.flip); if turned.last! > 2.8 && turned[max(0, turned.count - 2)] <= 2.8 { snap("Flip") } }
 need(kicks == 1 && turned.contains { $0 > 2.5 && $0 < 3.8 } && zip(turned, turned.dropFirst()).allSatisfy { $1 >= $0 }, "kicks off halfway up and goes right round on the way to a high one")
-need(hops.max()! < 30 && abs(m.flip - 2 * .pi) < 0.01, "in one movement, and is upright to press it"); m.onKick = puff; run(3)
+need(hops.max()! < 45 && abs(m.flip - 2 * .pi) < 0.01, "in one movement, and is upright to press it"); m.onKick = puff; run(3)
 need(poked(CGPoint(x: floor.minX + 700, y: floor.minY + 230), from: floor.minX + 300) < 14 && m.feet.y == floor.minY, "a low one she reaches standing"); snap("Press low"); run(1.5); need(m.mode != .poke, "and is done with it")
 need(poked(CGPoint(x: floor.minX + 14, y: floor.maxY - 14), from: floor.minX + 700) < 14, "reaches the very corner of the screen"); run(3)
 m.ask(.chair); run(2.5); m.shut(at: corner); run(0.3); let rising = m.feet.x; need(m.mode == .dash, "gets up from her chair for it"); run(1.2); need(m.feet.x != rising && chair.isHidden, "and leaves it behind"); run(6)
@@ -264,18 +264,40 @@ do {
     let low = CGPoint(x: floor.minX + 700, y: floor.minY + 330), stunts = f.stunts
     m.tricks = [.slide]; m.lastTrick = nil
     m.place(CGPoint(x: floor.minX + 100, y: floor.minY), falling: false); run(0.6); m.shut(at: low); var down: CGFloat = 0
-    for _ in 0..<300 where m.mode != .poke { run(1.01 / 60) }; let from = m.feet.x; run(0.25); snap("Slide"); down = CGFloat(bonesNow().hips.simdWorldPosition.y); need(m.feet.x > from + 100 && m.feet.y == floor.minY && down < 0.40, "slides along the floor"); run(3)
+    for _ in 0..<300 where m.mode != .poke { run(1.01 / 60) }; let from = m.feet.x; run(0.18); snap("Slide"); down = CGFloat(bonesNow().hips.simdWorldPosition.y); need(m.feet.x > from + 100 && m.feet.y == floor.minY && down < 0.40, "slides along the floor"); run(3)
     need(poked(low, from: floor.minX + 100) < 14 && m.aim?.trick == .slide, "and comes up out of it to press"); run(2.5)
     m.tricks = [.stairs]; need(poked(corner, from: floor.minX + 1200) < 14 && m.aim?.trick == .stairs && stunts.stairs.isVisible, "hops up steps to a high one"); snap("Stairs")
     need(m.aim.map { a in a.steps.count >= 4 && a.steps.allSatisfy { stunts.stairs.frame.contains($0) } && abs(a.steps.last!.y - m.feet.y) < 1 } ?? false, "which are where her feet go"); run(2.5); need(!stunts.stairs.isVisible && m.feet.y == floor.minY, "and go away again")
-    m.tricks = [.ball]; m.place(CGPoint(x: floor.minX + 800, y: floor.minY), falling: false); run(0.6); m.shut(at: corner); run(0.25); need(m.mode == .poke && stunts.ball.isVisible, "throws a ball from where she is"); snap("Throw")
+    m.tricks = [.ball]; m.place(CGPoint(x: floor.minX + 800, y: floor.minY), falling: false); run(0.6); m.shut(at: corner); run(0.15); need(m.mode == .poke && stunts.ball.isVisible, "throws a ball from where she is"); snap("Throw")
     let hit = touched; var nearest: CGFloat = 999, leap: CGFloat = 0, last: CGPoint?
     for _ in 0..<200 where touched == hit { run(1.01 / 60); if let b = m.ball { nearest = min(nearest, hypot(b.at.x - corner.x, b.at.y - corner.y)); if let l = last { leap = max(leap, hypot(b.at.x - l.x, b.at.y - l.y)) }; last = b.at } }
-    need(touched > hit && nearest < 25 && leap < 45 && m.feet.y == floor.minY, "and it flies to the button"); run(2); need(!stunts.ball.isVisible && m.ball == nil, "and is gone afterwards")
-    need(Poke(.stairs, low.applying(.init(translationX: 0, y: -100)), from: floor.minX + 100, arm: f.stage.being.arm, height: 280, area: floor) == nil && Poke(.slide, corner, from: floor.minX + 1000, arm: f.stage.being.arm, height: 280, area: floor) == nil, "no steps for a low button, no slide for a high one")
+    need(touched > hit && nearest < 25 && leap < 60 && m.feet.y == floor.minY, "and it flies to the button"); run(2); need(!stunts.ball.isVisible && m.ball == nil, "and is gone afterwards")
+    need(Poke(.stairs, low.applying(.init(translationX: 0, y: -100)), from: CGPoint(x: floor.minX + 100, y: floor.minY), arm: f.stage.being.arm, height: 280, area: floor) == nil && Poke(.slide, corner, from: CGPoint(x: floor.minX + 1000, y: floor.minY), arm: f.stage.being.arm, height: 280, area: floor) == nil, "no steps for a low button, no slide for a high one")
+    // Through a portal: in beside her, out by the button, and only the part on this side of it shows.
+    m.tricks = [.portal]; m.place(CGPoint(x: floor.minX + 1000, y: floor.minY), falling: false); run(0.6); m.shut(at: corner); let whole = f.cut.frame.width; run(0.2); snap("Portal in")
+    need(m.mode == .poke && stunts.gates[0].isVisible && f.cut.frame.width < whole * 0.7 && m.feet.x < floor.minX + 1000, "runs into a portal, and is cut off where she enters")
+    run(0.12); need(stunts.gates[1].isVisible && abs(m.feet.x - corner.x) < 400, "and is by the button at once"); need(poked(corner, from: floor.minX + 1000) < 14 && m.aim?.trick == .portal, "pressing it as she comes out"); snap("Portal out"); need(f.cut.frame.width == whole, "all of her")
+    run(2.5); need(!stunts.gates.contains { $0.isVisible } && m.feet.y == floor.minY, "and the portals close")
+    // Over the windows that lie on the way.
+    let town = [Pane(id: 21, frame: CGRect(x: floor.minX + 900, y: floor.minY + 60, width: 420, height: 260)), Pane(id: 22, frame: CGRect(x: floor.minX + 480, y: floor.minY + 150, width: 400, height: 380))]
+    m.panes = { _ in town }; m.tricks = [.windows]; m.place(CGPoint(x: floor.minX + 1300, y: floor.minY), falling: false); run(0.6); m.shut(at: corner)
+    let way = m.aim?.legs ?? []; need(m.aim?.trick == .windows && way.count == 3 && zip(way, town).allSatisfy { abs($0.to.y - $1.frame.maxY) < 1 && $1.frame.minX < $0.to.x && $0.to.x < $1.frame.maxX }, "jumps from window to window")
+    var jerk: CGFloat = 0, on = 0; for _ in 0..<300 where m.mode != .poke { run(1.01 / 60) }
+    for _ in 0..<200 where m.mode == .poke && m.time < m.aim!.touch { let p = m.feet; run(1.01 / 60); jerk = max(jerk, hypot(m.feet.x - p.x, m.feet.y - p.y)); if town.contains(where: { abs($0.frame.maxY - m.feet.y) < 1 }) { on += 1; if on == 1 { snap("Window hop") } } }
+    need(jerk < 60 && on >= 4, "landing on each edge"); run(3); need(poked(corner, from: floor.minX + 1300) < 14 && m.aim?.trick == .windows, "and reaching the button from the last"); run(3); need(m.feet.y == floor.minY, "and comes down")
+    m.panes = { _ in [] }; m.place(CGPoint(x: floor.minX + 1300, y: floor.minY), falling: false); run(0.3); m.shut(at: corner); need(m.aim?.trick == .flip, "with no windows she finds another way"); m.perform(.idle); run(2)
+    // From up on a window she goes straight on.
+    for (t, name) in [(Poke.Trick.windows, "over the next"), (.portal, "through a portal")] {
+        m.panes = { _ in [town[0]] }; m.place(CGPoint(x: floor.minX + 1150, y: floor.minY), falling: false); run(0.6); _ = m.climb(); until(.ledge); run(2); m.panes = { _ in town }
+        need(m.mode == .ledge, "sits on a window"); m.tricks = [t]; let high = m.feet.y; m.shut(at: corner); run(0.05); need(m.mode == .poke && abs(m.feet.y - high) < 40 && chair.isHidden, "and sets off from there, \(name)"); let was = touched; for _ in 0..<120 where touched == was { run(1.01 / 60) }; need(touched > was && chair.isHidden, "to the button"); run(3); m.perform(.idle)
+    }
+    m.panes = nil; m.sight = { Sight() }
+    // Quick, however far it is.
+    var slowest: Float = 0; for t in Poke.Trick.allCases { m.tricks = [t]; m.place(CGPoint(x: floor.minX + 1340, y: floor.minY), falling: false); run(0.6); m.shut(at: corner); let was = touched; var took: Float = 0; while touched == was && took < 5 { run(1.01 / 60); took += 1 / 60 }; print("      \(m.aim!.trick) \(took) s"); slowest = max(slowest, took); run(3) }
+    need(slowest < 1.6, "is there within \(slowest) s, whichever way")
     m.tricks = Poke.Trick.allCases; var seen: [Poke.Trick] = []
     for _ in 0..<24 { m.place(CGPoint(x: floor.minX + 1000, y: floor.minY), falling: false); m.shut(at: corner); seen.append(m.aim!.trick) }
-    need(Set(seen).count == 3 && zip(seen, seen.dropFirst()).allSatisfy { $0 != $1 }, "never the same way twice running"); m.tricks = [.flip]; m.perform(.idle); run(1)
+    need(Set(seen).count == 4 && zip(seen, seen.dropFirst()).allSatisfy { $0 != $1 }, "never the same way twice running"); m.tricks = [.flip]; m.perform(.idle); run(1)
 }
 // Setting off as the pointer comes near, before the click.
 need(Pane.near(CGPoint(x: corner.x - 40, y: corner.y + 30), [shutting])?.id == 7 && Pane.near(CGPoint(x: corner.x + 150, y: corner.y), [shutting]) == nil && Pane.near(corner, [Pane(id: 8, frame: shutting.frame.offsetBy(dx: -200, dy: 50)), shutting]) == nil, "sees the pointer near the buttons, but not under another window")

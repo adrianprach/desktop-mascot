@@ -28,7 +28,7 @@ enum Grasp { case open, closed }
 final class Floater {
     let stage: Stage
     let mascot: Mascot
-    let panel: FreePanel, view: TouchView, overlay: Overlay, ghost = Ghost(), stunts = Stunts()
+    let panel: FreePanel, view: TouchView, overlay: Overlay, cut = NSView(), ghost = Ghost(), stunts = Stunts()
     private var pressing: CGPoint?   // the button she was last sent to
     var pointer: () -> CGPoint = { NSEvent.mouseLocation }
     /// Told on every frame, because macOS lets the app in front change the pointer back at any time.
@@ -63,7 +63,8 @@ final class Floater {
         let content = NSView()
         content.wantsLayer = true
         panel.contentView = content
-        content.addSubview(view); content.addSubview(overlay)
+        cut.wantsLayer = true; cut.layer!.masksToBounds = true   // hides the part of her that is through a portal
+        cut.addSubview(view); content.addSubview(cut); content.addSubview(overlay)
         mascot.onSay = { [unowned self] in overlay.say($0) }
         mascot.onPat = { [unowned self] in overlay.stars(at: headTop) }
         // A few stars where her finger lands.
@@ -91,14 +92,17 @@ final class Floater {
         mascot.height = h
         let size = CGSize(width: max(h * 1.9, 300), height: h * 1.2 + 90)
         panel.setContentSize(size)
+        crop(CGRect(origin: .zero, size: size))
         view.frame = CGRect(origin: view.frame.origin, size: size); overlay.frame = view.frame
         stage.frame(below: 0.08, height: size.height / h)
     }
+    /// Shows only this part of the window. Everything in it stays where it is.
+    private func crop(_ r: CGRect) { if cut.frame != r { cut.frame = r; cut.setBoundsOrigin(r.origin) } }
     func tick(_ dt: Float) {
         let p = pointer()
         let spot = mascot.mode == .held ? p : mascot.feet, area = areaFor(spot), screen = screenFor(spot)
         mascot.tick(dt, pointer: p, area: area)
-        stunts.show(steps: mascot.stairs, ball: mascot.ball, height: mascot.height)
+        stunts.show(steps: mascot.stairs, ball: mascot.ball, portals: mascot.portals, height: mascot.height)
         let gone = mascot.aim.flatMap { $0.early ? nil : $0 }   // no ghost while the window is still there
         if gone?.spot != pressing {
             pressing = gone?.spot
@@ -113,6 +117,8 @@ final class Floater {
         let shift = CGPoint(x: origin.x - home.x, y: origin.y - home.y)
         if shift != view.frame.origin { view.setFrameOrigin(shift); overlay.setFrameOrigin(shift) }
         if home != panel.frame.origin { panel.setFrameOrigin(home) }
+        let whole = CGRect(origin: .zero, size: size)
+        if let c = mascot.cut { let x = min(max(c.x - home.x, 1), size.width - 1); crop(c.side > 0 ? CGRect(x: x, y: 0, width: size.width - x, height: size.height) : CGRect(x: 0, y: 0, width: x, height: size.height)) } else { crop(whole) }
         let catching = mascot.mode == .held || mascot.over(p)
         onGrasp(mascot.mode == .held ? .closed : catching ? .open : nil)
         if panel.ignoresMouseEvents == catching { panel.ignoresMouseEvents = !catching }

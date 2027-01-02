@@ -10,9 +10,10 @@ private func pane(_ level: Int) -> FreePanel {
     return p
 }
 
-/// What she uses on her way to a button: steps that pop up under her feet, and a ball to throw.
+/// What she uses on her way to a button: steps that pop up under her feet, a ball to throw, and a pair of portals.
 final class Stunts {
-    let stairs = pane(-1), ball = pane(1)
+    let stairs = pane(-1), ball = pane(1), gates = [pane(-1), pane(-1)]
+    private var rings: [CALayer] = [], tall: CGFloat = 0
     private var slabs: [CAShapeLayer] = [], shown: [CGPoint] = []
     private let round = CAShapeLayer(), stripe = CAShapeLayer()
     private let ink = CGColor(srgbRed: 0.24, green: 0.15, blue: 0.18, alpha: 1)
@@ -23,9 +24,36 @@ final class Stunts {
         round.addSublayer(stripe); ball.contentView!.layer!.addSublayer(round)
         for l in [round, stripe] { l.contentsScale = 2 }
     }
+    /// Seen nearly from the side, so she goes in along its middle: a glowing rim, dark inside, with rings leading in.
+    private func build(_ h: CGFloat) {
+        tall = h; rings.forEach { $0.removeFromSuperlayer() }
+        rings = gates.enumerated().map { n, g in
+            let size = CGSize(width: 0.34 * h, height: 1.24 * h), whole = CALayer(), glow = n == 0 ? CGColor(srgbRed: 0.62, green: 0.50, blue: 1, alpha: 1) : CGColor(srgbRed: 1, green: 0.52, blue: 0.72, alpha: 1)
+            g.setContentSize(CGSize(width: size.width + 0.2 * h, height: size.height + 0.2 * h))
+            whole.bounds = CGRect(origin: .zero, size: size); whole.position = CGPoint(x: g.frame.width / 2, y: g.frame.height / 2)
+            for i in 0..<4 {
+                let l = CAShapeLayer(), k = 1 - CGFloat(i) * 0.24; l.contentsScale = 2; l.frame = whole.bounds
+                l.path = CGPath(ellipseIn: CGRect(x: size.width * (1 - k) / 2, y: size.height * (1 - k) / 2, width: size.width * k, height: size.height * k), transform: nil)
+                l.strokeColor = glow.copy(alpha: i == 0 ? 1 : 0.6 - CGFloat(i) * 0.12); l.lineWidth = h * (i == 0 ? 0.022 : 0.008); l.fillColor = i == 0 ? CGColor(srgbRed: 0.17, green: 0.10, blue: 0.27, alpha: 1) : nil
+                if i == 0 { l.shadowColor = glow; l.shadowOpacity = 0.9; l.shadowRadius = h * 0.03; l.shadowOffset = .zero }
+                whole.addSublayer(l)
+            }
+            g.contentView!.layer!.addSublayer(whole); return whole
+        }
+    }
+    private func show(_ portals: [(at: CGPoint, out: CGFloat)], _ h: CGFloat) {
+        if !portals.isEmpty && tall != h { build(h) }
+        for (i, g) in gates.enumerated() {
+            guard i < portals.count, portals[i].out > 0 else { if g.isVisible { g.orderOut(nil) }; continue }
+            let p = portals[i]
+            rings[i].setAffineTransform(CGAffineTransform(scaleX: max(0.01, p.out * p.out), y: max(0.01, p.out)))
+            g.setFrameOrigin(CGPoint(x: p.at.x - g.frame.width / 2, y: p.at.y - g.frame.height / 2)); if !g.isVisible { g.orderFrontRegardless() }
+        }
+    }
     /// Each frame. `out` is how far each step has come out, from 0 to 1.
-    func show(steps: [(at: CGPoint, out: CGFloat)], ball b: (at: CGPoint, turn: CGFloat, seen: CGFloat)?, height h: CGFloat) {
+    func show(steps: [(at: CGPoint, out: CGFloat)], ball b: (at: CGPoint, turn: CGFloat, seen: CGFloat)?, portals: [(at: CGPoint, out: CGFloat)] = [], height h: CGFloat) {
         CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+        show(portals, h)
         if steps.isEmpty { if !shown.isEmpty { shown = []; stairs.orderOut(nil) } }
         else {
             let wide = 0.36 * h, thick = 0.07 * h, places = steps.map(\.at)

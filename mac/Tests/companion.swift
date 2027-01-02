@@ -74,16 +74,16 @@ func testCompanion() {
 
     // Pressing the button of a window you closed.
     var touched = false; let starry = m.onPoke, button = CGPoint(x: floor.minX + 316, y: floor.minY + 684); m.onPoke = { touched = true }; m.tricks = [.flip]
-    m.sight = { Sight() }; m.place(CGPoint(x: floor.minX + 900, y: floor.minY), falling: false); run(0.6); m.shut(at: button); run(0.4); need(m.mode == .dash, "runs to where the button was"); snap("Run over")
+    m.sight = { Sight() }; m.place(CGPoint(x: floor.minX + 900, y: floor.minY), falling: false); run(0.6); m.shut(at: button); run(0.25); need(m.mode == .dash, "runs to where the button was"); snap("Run over")
     for _ in 0..<600 where !touched { run(1.01 / 60) }; run(4.01 / 60)
     if let a = m.aim { let p = paws()[a.facing > 0 ? 0 : 1]; need(hypot(Float(m.feet.x - button.x) + p.x * 280, Float(m.feet.y - button.y) + p.y * 280) < 16, "jumps and touches it with a paw") } else { need(false, "jumps and touches it with a paw") }
     snap("Press"); run(2.5); need(m.feet.y == floor.minY, "and lands again"); m.sight = nil; m.onPoke = starry; m.perform(.idle); run(1)
 
-    for (trick, spot, name) in [(Poke.Trick.slide, CGPoint(x: floor.minX + 700, y: floor.minY + 250), "Slide"), (.stairs, button, "Stairs"), (.ball, button, "Throw")] {
-        m.sight = { Sight() }; m.tricks = [trick]; m.place(CGPoint(x: floor.minX + (trick == .slide ? 100 : 1100), y: floor.minY), falling: false); run(0.6); m.shut(at: spot); touched = false; m.onPoke = { touched = true }
-        for _ in 0..<400 where m.mode != .poke { run(1.01 / 60) }; run(0.25); snap(name); let right = m.aim?.trick == trick; run(3); need(right && touched && sound() && m.feet.y == floor.minY && m.ball == nil, "gets to a button his other ways: \(name)")
+    for (trick, spot, name) in [(Poke.Trick.slide, CGPoint(x: floor.minX + 700, y: floor.minY + 250), "Slide"), (.stairs, button, "Stairs"), (.ball, button, "Throw"), (.portal, button, "Portal"), (.windows, button, "Window hop")] {
+        m.panes = { _ in [Pane(id: 21, frame: CGRect(x: floor.minX + 520, y: floor.minY + 60, width: 420, height: 300))] }; m.sight = { Sight() }; m.tricks = [trick]; m.place(CGPoint(x: floor.minX + (trick == .slide ? 100 : 1100), y: floor.minY), falling: false); run(0.6); m.shut(at: spot); touched = false; m.onPoke = { touched = true }
+        for _ in 0..<400 where m.mode != .poke { run(1.01 / 60) }; run(0.18); snap(name); let right = m.aim?.trick == trick; run(3); need(right && touched && sound() && m.feet.y == floor.minY && m.ball == nil, "gets to a button his other ways: \(name)")
     }
-    m.sight = nil; m.onPoke = starry; m.tricks = Poke.Trick.allCases; m.perform(.idle); run(1)
+    m.panes = nil; m.sight = nil; m.onPoke = starry; m.tricks = Poke.Trick.allCases; m.perform(.idle); run(1)
 
     // Windows to climb.
     let wide_ = Pane(id: 1, frame: CGRect(x: floor.minX + 100, y: floor.minY + 100, width: 1200, height: 420)); var house = [wide_]

@@ -77,6 +77,10 @@ final class Mascot {
     /// The ball while she has it or it flies, and the steps she is on.
     private(set) var ball: (at: CGPoint, turn: CGFloat, seen: CGFloat)?
     var stairs: [(at: CGPoint, out: CGFloat)] { mode == .poke ? aim?.stairs(time) ?? [] : [] }
+    var portals: [(at: CGPoint, out: CGFloat)] { mode == .poke ? aim?.portals(time) ?? [] : [] }
+    /// The side of a portal she still shows on.
+    var cut: (x: CGFloat, side: CGFloat)? { mode == .poke ? aim?.cut(time) : nil }
+    private var pace: Float = 5   // how fast she runs to a button, in body heights a second
     /// The last button she pressed before you did, so she does not come back for it.
     var eager: (spot: CGPoint, at: Date)?
     var onPoke: () -> Void = {}, onKick: () -> Void = {}
@@ -236,12 +240,28 @@ final class Mascot {
     func walk(to x: CGFloat) { goal = x; grip = nil; enter(.walk) }
     /// Run to a button and press it.
     func dash(to spot: CGPoint, minimise: Bool = false, early: Bool = false) {
-        func way(_ t: Poke.Trick) -> Poke? { Poke(t, spot, from: feet.x, arm: stage.being.arm, height: height, area: area) }
+        let tops = tricks.contains(.windows) ? ledges().filter(fits) : []
+        func way(_ t: Poke.Trick) -> Poke? { Poke(t, spot, from: feet, over: tops, arm: stage.being.arm, height: height, area: area) }
+        // With several windows on the way, over them is often the best way.
+        let over: [Poke.Trick] = lastTrick != .windows && tricks.contains(.windows) && (way(.windows)?.legs.count ?? 0) > 2 && Bool.random() ? [.windows] : []
         // On her way already, she keeps to what she had in mind.
-        let ways = (aim.map { [$0.trick] } ?? []) + tricks.filter { $0 != lastTrick }.shuffled() + tricks + [.flip]
+        let ways = (aim.map { [$0.trick] } ?? []) + over + tricks.filter { $0 != lastTrick }.shuffled() + tricks + [.flip]
         guard var p = ways.lazy.compactMap(way).first else { return }
         lastTrick = p.trick
+        // Any run takes under half a second, however wide the screen.
+        let fast = max(5, Float(abs(p.launch - feet.x) / height) / 0.42); pace = mode == .dash ? max(pace, fast) : fast
         quiet = 0; p.minimise = minimise; p.early = early; aim = p; goal = p.launch; enter(.dash)
+    }
+    /// Off a window's edge without coming down first. False if there is no way from here.
+    func spring(to spot: CGPoint, minimise: Bool, early: Bool) -> Bool {
+        guard let g = grip else { return false }
+        let mine = [Poke.Trick.windows, .portal].filter(tricks.contains), tops = ledges().filter { fits($0) && $0.id != g.id }
+        for t in mine.filter({ $0 != lastTrick }).shuffled() + mine {
+            guard var p = Poke(t, spot, from: feet, on: g.y, over: tops, arm: stage.being.arm, height: height, area: area) else { continue }
+            lastTrick = t; quiet = 0; p.minimise = minimise; p.early = early; aim = p; enter(.poke)
+            return true
+        }
+        return false
     }
     /// You clicked while she was on her way. Still running, she can aim for the very spot.
     func sure(at spot: CGPoint, minimise: Bool) {
@@ -336,7 +356,7 @@ final class Mascot {
             if abs(gap) <= step { feet.x = goal; enter(grip == nil ? .idle : .leap) } else { feet.x += gap > 0 ? step : -step }
         case .dash:
             guard seat == 0 else { return }   // up from the chair first
-            let gap = goal - feet.x, step = CGFloat(max(2.8, gait.speed * 8) * dt) * h
+            let gap = goal - feet.x, step = CGFloat(pace * dt) * h
             if abs(gap) <= step { feet.x = goal; enter(.poke) } else { feet.x += gap > 0 ? step : -step }
         case .poke:
             guard let a = aim else { enter(.idle); return }
@@ -551,7 +571,7 @@ final class Mascot {
             k = 1 - exp(-16 * dt)
         case .dash:
             // Leaning into it, elbows bent, heels kicked up behind her.
-            stride += dt * 18
+            stride += dt * 24
             let s = sin(stride), c = cos(stride), on: Float = seat == 0 ? 1 : 0
             t.yaw = (goal > feet.x ? 1.2 : -1.2) * on
             t.thigh = (SIMD2(-s, s) * 0.72 - 0.12) * on; t.knee = SIMD2(0.25 + 1.15 * max(0, c), 0.25 + 1.15 * max(0, -c)) * on
@@ -580,6 +600,8 @@ final class Mascot {
                 let through = smooth(0, 0.14, time - Poke.windup), rest = smooth(0.35, 0.7, time - Poke.windup)
                 t.armSwing = one * mix(mix(2.75, 1.0, through), 0.1, rest) - other * 0.5 * (1 - rest); t.elbow = one * 0.1 + other * 0.4; t.lean = 0.22 * (1 - rest); t.twist = -a.facing * 0.2 * (1 - rest)
                 t.thigh = (one * 0.35 - other * 0.35) * (1 - rest); t.knee = (one * 0.35 + other * 0.2) * (1 - rest); t.headPitch = -0.25; e.smile = 0.6
+            case .dive:   // head first into the portal, arms ahead
+                t.armSwing = one * 1.65 + other * 1.35; t.elbow = SIMD2(repeating: 0.15); t.lean = 0.38; t.thigh = one * -0.95 + other * 0.60; t.knee = one * 0.9 + other * 0.5; t.headPitch = -0.2; e.smile = 0.9
             case .flip:   // tucked up small
                 t.armSwing = SIMD2(repeating: 1.0); t.elbow = SIMD2(repeating: 1.1); t.thigh = SIMD2(repeating: -1.45); t.knee = SIMD2(repeating: 2.0); t.lean = 0.45; t.headPitch = 0.3
             case .press:
@@ -847,10 +869,10 @@ final class Mascot {
     }
     /// Sitting down and getting up.
     private func fold(_ dt: Float) {
-        let hurry: Float = mode == .held || mode == .fall || mode == .dash ? 3.5 : 1.15
+        let hurry: Float = mode == .held || mode == .fall ? 3.5 : mode == .dash || mode == .poke ? 6 : 1.15
         // Floor or chair is settled while she stands, so changing from one to the other means getting up first.
         if seat == 0 { perch = seated && onChair ? 1 : 0 }
-        let settled = seated && perch == (onChair ? 1 : 0), wanted = perch == 1 && (settled || seat > 0.02) && mode != .held && mode != .fall && mode != .ledge
+        let settled = seated && perch == (onChair ? 1 : 0), wanted = perch == 1 && (settled || seat > 0.02) && mode != .held && mode != .fall && mode != .ledge && mode != .poke
         chairIn = max(0, min(1, chairIn + (wanted ? 2.6 : mode == .held || mode == .fall ? -9 : -3.5) * dt))
         let down = settled && (perch == 0 || chairIn > 0.95 || mode == .ledge)
         seat = max(0, min(1, seat + (down ? 1.15 : -hurry) * dt))
@@ -869,7 +891,7 @@ final class Mascot {
     /// Tell a companion what is going on. Everything about how it looks is up to its own body.
     private func move(_ c: Creature, _ dt: Float) {
         let h = Float(height), speed = dt > 0 ? SIMD2(Float(feet.x - lastFeet.x), Float(feet.y - lastFeet.y)) / h / dt : .zero
-        if mode == .walk { stride += dt * c.gait.steps } else if mode == .dash { stride += dt * 20 }
+        if mode == .walk { stride += dt * c.gait.steps } else if mode == .dash { stride += dt * 26 }
         feel(dt); fold(dt); dangle(dt)
         routine = nil; joining = 0; phonesOn = 0
         var e = Expression(), m = Moment()

@@ -191,6 +191,7 @@ final class Bram: Creature {
             case .flip: t.both(Bram.tummy); t.leg = SIMD2(repeating: -0.9); t.belly.x = 0.22; t.head.x = 0.2; t.squash = 0.06; t.ears = 0.3   // a furry ball
             case .slide: t.leg = SIMD2(repeating: -1.15); t.belly.x = -0.16; t.squash = 0.10; t.both(V3(0.29, 0.44, -0.02)); t.ears = 0.5; e.smile = 1   // on his bottom
             case .hop: let left = Int(time / Poke.hop) % 2 == 0; t.leg = left ? SIMD2(-0.8, 0.3) : SIMD2(0.3, -0.8); t.both(V3(0.28, 0.42, 0.05)); t.ears = -0.3
+            case .dive: t.both(V3(0.17, 0.46, 0.27)); t.belly.x = 0.24; t.leg = i == 0 ? SIMD2(-0.6, 0.6) : SIMD2(0.6, -0.6); t.ears = 0.5; e.smile = 1
             case .windup: t.put(i, V3(0.20, 0.64, -0.06)); t.put(1 - i, V3(0.20, 0.42, 0.20)); t.belly.x = -0.14
             case .throwing:
                 let rest = smooth(0.35, 0.7, time - Poke.windup)

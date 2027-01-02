@@ -52,11 +52,11 @@ final class ButtonWatch {
         set {
             guard newValue != on else { return }
             if newValue { monitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [unowned self] _ in click(NSEvent.mouseLocation) }
-                let t = Timer(timeInterval: 0.05, repeats: true) { [unowned self] _ in hover() }; RunLoop.main.add(t, forMode: .common); timer = t }
+                let t = Timer(timeInterval: 1 / 30, repeats: true) { [unowned self] _ in hover() }; RunLoop.main.add(t, forMode: .common); timer = t }
             else { NSEvent.removeMonitor(monitor!); monitor = nil; latest += 1; timer?.invalidate(); timer = nil; beside = nil; panes = [] }
         }
     }
-    /// Twenty times a second, but only while the pointer moves. The windows are read again when it is near a corner, or half a second old.
+    /// Thirty times a second, but only while the pointer moves. The windows are read again when it is near a corner, or half a second old.
     /// Two looks in a row have to agree, so sweeping past does nothing, and a window you do not close is left alone for a while.
     private func hover() {
         let p = pointer(), time = CACurrentMediaTime()
